@@ -7,6 +7,7 @@
 /// A refusal comes back with the four things the library knows: where it
 /// happened, what was found, what would have been accepted, and any note the
 /// grammar attached.
+#export_name("verdict")
 pub fn verdict(text : String) -> String {
   match @json.parse(text) {
     Ok(value) => {
@@ -26,6 +27,7 @@ pub fn verdict(text : String) -> String {
 ///
 /// The page scrubs the cut through a document and draws both answers, which is
 /// what incremental reading is: a prefix the reader can be of two minds about.
+#export_name("cut")
 pub fn cut(text : String, at : Int32) -> String {
   let prefix = prefix_of(text, at)
   let feeder = @moonpsec.feeder(@json.document())
@@ -53,6 +55,7 @@ pub fn cut(text : String, at : Int32) -> String {
 ///|
 /// The arithmetic expression `text` read with a table of operators, as the tree
 /// the table built: grouping and precedence are the answer, not a number.
+#export_name("expression")
 pub fn expression(text : String) -> String {
   match @moonpsec.run(arithmetic, text) {
     Ok(tree) => {

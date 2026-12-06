@@ -8,7 +8,7 @@ import {
 }
 
 options(
-  link: {
-    "js": { "exports": [ "verdict", "cut", "expression" ], "format": "esm" },
-  },
+  link: { "js": { "format": "esm" } },
 )
+
+pkgtype(kind: "foreign_library")
