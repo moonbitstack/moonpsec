@@ -1,0 +1,53 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonpsec/peg"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse_grammar(StringView) -> Result[Grammar, String]
+
+// Errors
+
+// Types and methods
+pub struct Grammar {
+  rules : Map[String, PegExpr]
+  customs : Map[String, &CustomRule]
+}
+pub fn Grammar::add_rule(Self, String, PegExpr) -> Unit
+pub fn Grammar::new() -> Self
+pub fn Grammar::parse(Self, String, StringView) -> Result[PegMatch, String]
+pub fn Grammar::register_custom(Self, String, &CustomRule) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PegExpr {
+  Lit(String)
+  Range(Char, Char)
+  Any
+  Seq(Array[PegExpr])
+  Choice(Array[PegExpr])
+  Star(PegExpr)
+  Plus(PegExpr)
+  Opt(PegExpr)
+  AndPred(PegExpr)
+  NotPred(PegExpr)
+  Ref(String)
+  Custom(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PegMatch {
+  rule : String
+  text : String
+  start : Int32
+  end : Int32
+  children : Array[PegMatch]
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait CustomRule {
+  fn parse(Self, StringView, Int32) -> (String, Int32)?
+}

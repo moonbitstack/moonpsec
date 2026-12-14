@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonpsec/laws"
+
+// Values
+pub fn law_choice_branch_valid(Int32, Int32) -> Bool
+
+pub fn law_lookahead_zero_consume(Int32, Int32) -> Bool
+
+pub fn law_match_span_ordered(Int32, Int32, Int32) -> Bool
+
+pub fn law_memo_offset_nonneg(Int32) -> Bool
+
+pub fn law_rep_count_nonneg(Int32) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
