@@ -37,3 +37,7 @@ keywords = [
 description = "Parser combinators for MoonBit: small parsers assembled into a grammar, with line and column errors, merged expected sets, explicit backtracking, operator tables and incremental input."
 
 source = "src"
+
+import {
+  "moonbitstack/moonast@0.3.3",
+}

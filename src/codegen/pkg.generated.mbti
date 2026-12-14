@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonpsec/codegen"
+
+import {
+  "moonbitstack/moonast/gen",
+  "moonbitstack/moonast/quote",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub(all) struct PegGenerator {
+}
+pub fn PegGenerator::new() -> Self
+pub impl @gen.Generator for PegGenerator
+
+// Type aliases
+
+// Traits
