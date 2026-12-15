@@ -401,6 +401,10 @@ moon run src/examples/03-peg
 moon run src/examples/04-full-frontend
 ```
 
+## Conformance
+
+`integration/json-suite` cross-checks `moonpsec`'s JSON grammar and parser against `moonjson` on the 318-case JSONTestSuite corpus (`y_`/`n_`/`i_`) in the `conformance` CI job.
+
 ## License
 
 Apache-2.0.

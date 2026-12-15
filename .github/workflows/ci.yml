@@ -60,14 +60,6 @@ jobs:
 
       # The corpus and the comparison against the family's JSON reader live in
       # a module of their own, which the library itself does not depend on.
-      - name: the JSON corpus
-        if: runner.os == 'Linux'
-        run: |
-          cd integration/json-suite
-          moon update
-          moon test
-          moon run bench --target native --release
-
       - name: lint (fmt is clean)
         run: |
           moon fmt && git diff --exit-code
@@ -90,3 +82,24 @@ jobs:
       - name: the code in the docs compiles
         if: runner.os == 'Linux'
         run: python3 scripts/check_snippets.py
+
+  conformance:
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: install-unix
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: the JSON corpus
+        run: |
+          cd integration/json-suite
+          moon update
+          moon test
+          moon run bench --target native --release
