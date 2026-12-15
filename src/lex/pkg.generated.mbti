@@ -9,6 +9,12 @@ import {
 // Values
 pub fn compile_dfa(ArrayView[(Regex, Int32)]) -> DfaTable
 
+pub fn is_xid_continue(Char) -> Bool
+
+pub fn is_xid_start(Char) -> Bool
+
+pub fn scan_xid_ident(StringView, Int32) -> (String, Int32)?
+
 // Errors
 
 // Types and methods

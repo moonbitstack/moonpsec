@@ -10,6 +10,8 @@ pub fn damerau_levenshtein(StringView, StringView) -> Int32
 
 pub fn did_you_mean(StringView, ArrayView[String], max_dist? : Int32) -> String?
 
+pub fn display_width(StringView) -> Int32
+
 // Errors
 
 // Types and methods

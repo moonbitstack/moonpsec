@@ -2,6 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 ///|
+/// Terminal visual column width of `text` using Unicode East Asian Width rules.
+pub fn display_width(text : StringView) -> Int32 {
+  @width.text_width(text)
+}
+
+///|
 /// Terminal renderer implementing `@psec.DiagSink` (Ariadne-style multi-file,
 /// multi-span source snippets, optional ANSI colors, and fix suggestions).
 pub struct AriadneRenderer {
@@ -54,13 +60,33 @@ pub fn AriadneRenderer::render_one(
         let line_num = line.to_string()
         let pad = " ".repeat(line_num.length() + 1)
         let len = if lbl.span.len() <= 0 { 1 } else { lbl.span.len() }
+        let raw_prefix = if col - 1 < 0 { 0 } else { col - 1 }
+        let prefix_len = if raw_prefix > line_str.length() {
+          line_str.length()
+        } else {
+          raw_prefix
+        }
+        let raw_end = prefix_len + len
+        let span_end = if raw_end > line_str.length() {
+          line_str.length()
+        } else {
+          raw_end
+        }
+        let indent_w = @width.text_width(line_str[:prefix_len]).to_int()
+        let indent = if indent_w < 0 { 0 } else { indent_w }
+        let caret_w = @width.text_width(line_str[prefix_len:span_end]).to_int()
+        let visual_len = if lbl.span.len() <= 0 || caret_w <= 0 {
+          1
+        } else {
+          caret_w
+        }
         let caret_char = if lbl.primary { "^" } else { "-" }
-        let carets = caret_char.repeat(len)
+        let carets = caret_char.repeat(visual_len)
         out.write_string("\{pad}╭─[\{sf.name}:\{line}:\{col}]\n")
         out.write_string("\{pad}│\n")
         out.write_string("\{line_num} │ \{line_str}\n")
         out.write_string("\{pad}│ ")
-        out.write_string(" ".repeat(col - 1))
+        out.write_string(" ".repeat(indent))
         out.write_string(
           ansi(self.color, if lbl.primary { "31" } else { "34" }, carets),
         )

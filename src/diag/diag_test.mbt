@@ -30,3 +30,19 @@ test "damerau_levenshtein and did_you_mean" {
     Some("print"),
   )
 }
+
+///|
+test "AriadneRenderer aligns CJK wide characters using moonucd width" {
+  @test.assert_eq(@diag.display_width("中文"), 4)
+  let sm = @psec.SourceMap::new()
+  let f = sm.add("zh.mbt", "let 中文 = err\n")
+  let diag = @psec.Diagnostic::error("unknown identifier", code="E0201").with_label(
+    @psec.Span::new(f, 9, 12),
+    "not found",
+  )
+  let ariadne = @diag.AriadneRenderer::new(sm)
+  @psec.DiagSink::emit(ariadne, diag)
+  let text = ariadne.output()
+  // "let 中文 = " -> 4 + 4 + 3 = 11 visual columns, "err" -> 3 carets
+  @test.assert_eq(text.contains("│            ^^^ not found"), true)
+}
