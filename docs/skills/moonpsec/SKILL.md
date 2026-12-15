@@ -82,6 +82,26 @@ test {
 }
 ```
 
+## PEG grammars and `#psec.peg` codegen
+
+Import `"moonbitstack/moonpsec/peg"` for runtime pest-style PEG grammars
+(`parse_grammar`, `Grammar::register_custom`, `Grammar::parse`), and
+`"moonbitstack/moonpsec/codegen"` for `PegGenerator` (`#psec.peg` / `#psec.rule`
+codegen with static left-recursion checks).
+
+```moonbit
+test {
+  let g = @peg.parse_grammar("pair = { ('a'..'z')+ ~ \"=\" ~ '0'..'9'+ }").unwrap()
+  assert_eq(g.parse("pair", "k=7").unwrap().text, "k=7")
+
+  let src =
+    #|#psec.peg(grammar="pair = { ('a'..'z')+ ~ \"=\" ~ '0'..'9'+ }", start="pair")
+    #|pub struct PairGrammar {}
+  let code = @gen.render(@codegen.PegGenerator::new(), [("pair.mbt", src)])
+  assert_true(code.contains("PairGrammar::parse_peg("))
+}
+```
+
 ## Rules that catch people out
 
 - **A choice commits once it has read something.** `string("ab").or(string("ac"))`

@@ -301,6 +301,38 @@ Ready-made classes: `digit`, `hex_digit`, `oct_digit`, `letter`, `alpha_num`,
 `pure(value)` always produces a value; `fail(message)` always refuses with a
 message; `position` produces the place the parser has reached.
 
+## PEG grammars and `#psec.peg` codegen
+
+`moonpsec/peg` parses pest-style PEG grammars at runtime (`parse_grammar`),
+supporting ordered choice (`|`), negative lookahead (`!`), and `CustomRule`
+hooks (`@name`).
+
+```moonbit
+test {
+  let dsl =
+    #|ident = { !"end" ~ ('a'..'z' | '0'..'9' | '_')+ }
+    #|pair  = { ident ~ "=" ~ '0'..'9'+ }
+  let g = @peg.parse_grammar(dsl).unwrap()
+  let m = g.parse("pair", "cnt=42").unwrap()
+  assert_eq(m.text, "cnt=42")
+  assert_eq(m.children[0].text, "cnt")
+}
+```
+
+`moonpsec/codegen` provides `PegGenerator`, which compiles `#psec.peg` and
+`#psec.rule` struct attributes into static `@peg.Grammar` builders and rejects
+left-recursive rules at codegen time.
+
+```moonbit
+test {
+  let src =
+    #|#psec.peg(grammar="pair = { ('a'..'z')+ ~ \"=\" ~ '0'..'9'+ }", start="pair")
+    #|pub struct PairGrammar {}
+  let code = @gen.render(@codegen.PegGenerator::new(), [("pair.mbt", src)])
+  assert_true(code.contains("pub fn PairGrammar::peg_grammar() -> @peg.Grammar"))
+}
+```
+
 ## Types
 
 `Parser[T]` is the parser. `Position` is `at`, `line` and `column`, counting the
@@ -341,6 +373,14 @@ then `^`, then `*` and `/`, then `+` and `-`.
 
 ```
 moon run src/examples/02-calc
+```
+
+`src/examples/03-peg` parses a pest-style PEG grammar with `moonpsec/peg`
+(including a `CustomRule`) and generates static grammar code from `#psec.peg`
+via `moonpsec/codegen`.
+
+```
+moon run src/examples/03-peg
 ```
 
 ## License

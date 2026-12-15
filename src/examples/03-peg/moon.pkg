@@ -1,0 +1,9 @@
+// Pest-style PEG DSL (`moonpsec/peg`) and compile-time `#psec.peg` codegen
+// (`moonpsec/codegen`): `moon run src/examples/03-peg`.
+pkgtype(kind: "executable")
+
+import {
+  "moonbitstack/moonast/gen",
+  "moonbitstack/moonpsec/codegen",
+  "moonbitstack/moonpsec/peg",
+}
