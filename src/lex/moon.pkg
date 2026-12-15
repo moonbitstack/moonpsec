@@ -1,0 +1,8 @@
+import {
+  "moonbitstack/moonpsec" @psec,
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "moonbitlang/core/test",
+} for "test"

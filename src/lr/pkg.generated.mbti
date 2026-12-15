@@ -1,0 +1,114 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonpsec/lr"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitstack/moonpsec",
+  "moonbitstack/moonpsec/cst",
+}
+
+// Values
+pub fn compile_lr(LrGrammar, ielr? : Bool) -> LrTable
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Action {
+  Shift(Int32)
+  Reduce(Int32)
+  Accept
+  Err
+}
+pub fn Action::equal(Self, Self) -> Bool
+pub fn Action::not_equal(Self, Self) -> Bool
+pub fn Action::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Assoc {
+  Left
+  Right
+  NonAssoc
+}
+pub fn Assoc::equal(Self, Self) -> Bool
+pub fn Assoc::not_equal(Self, Self) -> Bool
+pub fn Assoc::to_repr(Self) -> @debug.Repr
+
+pub struct CompressedTable {
+  num_states : Int32
+  num_terms : Int32
+  num_nonterms : Int32
+  term_ids : Map[String, Int32]
+  nonterm_ids : Map[String, Int32]
+  action_base : Array[Int32]
+  action_val : Array[Action]
+  action_check : Array[Int32]
+  goto_base : Array[Int32]
+  goto_val : Array[Int32]
+  goto_check : Array[Int32]
+}
+pub fn CompressedTable::lookup_action(Self, Int32, String) -> Action
+pub fn CompressedTable::lookup_goto(Self, Int32, String) -> Int32?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ConflictReport {
+  state : Int32
+  lookahead : String
+  kind : String
+  actions : Array[Action]
+  witness_tokens : Array[String]
+}
+pub fn ConflictReport::equal(Self, Self) -> Bool
+pub fn ConflictReport::not_equal(Self, Self) -> Bool
+pub fn ConflictReport::to_repr(Self) -> @debug.Repr
+
+pub struct LrGrammar {
+  start : String
+  productions : Array[Production]
+  term_prec : Map[String, (Int32, Assoc)]
+}
+pub fn LrGrammar::add_rule(Self, String, Array[Symbol], prec? : Int32?, assoc? : Assoc?) -> Unit
+pub fn LrGrammar::new(String) -> Self
+pub fn LrGrammar::set_prec(Self, String, Int32, Assoc) -> Unit
+
+pub struct LrTable {
+  productions : Array[Production]
+  term_names : Array[String]
+  nonterm_names : Array[String]
+  compressed : CompressedTable
+  raw_actions : Array[Array[Action]]
+  raw_gotos : Array[Array[Int32]]
+  conflicts : Array[ConflictReport]
+  canonical_states : Int32
+  pager_states : Int32
+}
+pub fn LrTable::parse(Self, @moonpsec.Input[(String, String)], file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[@cst.SyntaxNode[String]]
+pub fn LrTable::parse_into(Self, @moonpsec.Input[(String, String)], @moonpsec.TreeSink[String], file? : @moonpsec.FileId) -> Array[@moonpsec.Diagnostic]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Production {
+  lhs : String
+  rhs : Array[Symbol]
+  prec : Int32?
+  assoc : Assoc?
+}
+pub fn Production::equal(Self, Self) -> Bool
+pub fn Production::not_equal(Self, Self) -> Bool
+pub fn Production::to_repr(Self) -> @debug.Repr
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) enum Symbol {
+  Term(String)
+  NonTerm(String)
+  Eof
+}
+pub fn Symbol::compare(Self, Self) -> Int32
+pub fn Symbol::equal(Self, Self) -> Bool
+pub fn Symbol::hash(Self) -> Int32
+pub fn Symbol::hash_combine(Self, Hasher) -> Unit
+pub fn Symbol::not_equal(Self, Self) -> Bool
+pub fn Symbol::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

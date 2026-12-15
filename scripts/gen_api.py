@@ -25,7 +25,7 @@ NOTE = (
 )
 
 DECL = re.compile(r"^pub(?:\((?:\w+)\))?\s+(fn(?:\[[^\]]*\])?|let|struct|enum|suberror|type|typealias)\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)")
-TYPE_KINDS = ("struct", "enum", "suberror")
+TYPE_KINDS = ("struct", "enum", "suberror", "trait", "type")
 
 
 def docs_of(folder):
@@ -84,7 +84,7 @@ def items_of():
             else:
                 block["variants"].append(line.strip())
             continue
-        m = re.match(r"pub(?:\(\w+\))?\s+(enum|struct|suberror)\s+(\w+)", line)
+        m = re.match(r"pub(?:\((?:all|open)\))?\s+(enum|struct|suberror|trait)\s+(\w+)", line)
         if m:
             block = {
                 "kind": m.group(1),
@@ -97,6 +97,17 @@ def items_of():
             if not line.rstrip().endswith("{"):
                 items.append(block)
                 block = None
+            continue
+        m = re.match(r"pub\s+type(?:alias)?\s+(\w+)", line)
+        if m:
+            items.append({
+                "kind": "type",
+                "name": m.group(1),
+                "sig": line,
+                "variants": [],
+                "derives": derives,
+            })
+            derives = []
             continue
         m = re.match(r"pub fn(?:\[[^\]]*\])? (\w+)::(\w+)", line)
         if m:

@@ -3,15 +3,16 @@ priv struct HexRule {}
 
 ///|
 impl @peg.CustomRule for HexRule with fn parse(_, input, pos) {
-  let s = input.to_owned()
   let mut cur = pos
-  if cur + 2 > s.length() || s[cur] != '0' || s[cur + 1] != 'x' {
+  if cur + 2 > input.length() ||
+    input.unsafe_get(cur) != '0'.to_int().to_uint16() ||
+    input.unsafe_get(cur + 1) != 'x'.to_int().to_uint16() {
     return None
   }
   cur += 2
   let start = cur
-  while cur < s.length() {
-    let c = s[cur].to_int().unsafe_to_char()
+  while cur < input.length() {
+    let c = input.unsafe_get(cur).to_int().unsafe_to_char()
     if (c >= '0' && c <= '9') ||
       (c >= 'a' && c <= 'f') ||
       (c >= 'A' && c <= 'F') {
@@ -23,7 +24,7 @@ impl @peg.CustomRule for HexRule with fn parse(_, input, pos) {
   if cur == start {
     None
   } else {
-    Some((s[pos:cur].to_owned(), cur))
+    Some((input.clamped_view(start=pos, end=cur).to_owned(), cur))
   }
 }
 
@@ -37,12 +38,14 @@ fn main {
   match @peg.parse_grammar(dsl) {
     Ok(g) => {
       g.register_custom("hex", HexRule::{ })
-      match g.parse("pair", "mask_0=0xFF0A") {
-        Ok(m) => println("parsed: \{m.text} (children: \{m.children.length()})")
-        Err(e) => println("parse error: \{e}")
+      let out = g.parse("pair", "mask_0=0xFF0A")
+      match out.value {
+        Some(m) =>
+          println("parsed: \{m.text()} (children: \{m.children().length()})")
+        None => println("parse error: \{out.diagnostics.length()} diagnostics")
       }
     }
-    Err(e) => println("grammar error: \{e}")
+    Err(e) => println("grammar error: \{e.message}")
   }
 
   let src =

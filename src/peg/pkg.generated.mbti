@@ -3,10 +3,12 @@ package "moonbitstack/moonpsec/peg"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitstack/moonpsec",
+  "moonbitstack/moonpsec/cst",
 }
 
 // Values
-pub fn parse_grammar(StringView) -> Result[Grammar, String]
+pub fn parse_grammar(StringView, file? : @moonpsec.FileId) -> Result[Grammar, @moonpsec.Diagnostic]
 
 // Errors
 
@@ -17,8 +19,10 @@ pub struct Grammar {
 }
 pub fn Grammar::add_rule(Self, String, PegExpr) -> Unit
 pub fn Grammar::new() -> Self
-pub fn Grammar::parse(Self, String, StringView) -> Result[PegMatch, String]
+pub fn Grammar::parse(Self, String, StringView, file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[@cst.SyntaxNode[String]]
+pub fn Grammar::parse_into(Self, String, StringView, @moonpsec.TreeSink[String], file? : @moonpsec.FileId) -> Array[@moonpsec.Diagnostic]
 pub fn Grammar::register_custom(Self, String, &CustomRule) -> Unit
+pub fn Grammar::validate(Self, String, StringView, file? : @moonpsec.FileId) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) enum PegExpr {
@@ -34,16 +38,13 @@ pub(all) enum PegExpr {
   NotPred(PegExpr)
   Ref(String)
   Custom(String)
+  Cut
+  Atomic(PegExpr)
+  Silent(PegExpr)
 }
-
-#derive(Eq, @debug.Debug)
-pub(all) struct PegMatch {
-  rule : String
-  text : String
-  start : Int32
-  end : Int32
-  children : Array[PegMatch]
-}
+pub fn PegExpr::equal(Self, Self) -> Bool
+pub fn PegExpr::not_equal(Self, Self) -> Bool
+pub fn PegExpr::to_repr(Self) -> @debug.Repr
 
 // Type aliases
 

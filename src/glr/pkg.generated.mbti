@@ -1,0 +1,94 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonpsec/glr"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitstack/moonpsec",
+  "moonbitstack/moonpsec/cst",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct CfgGrammar {
+  start : String
+  rules : Array[CfgRule]
+}
+pub fn CfgGrammar::add_rule(Self, String, Array[CfgSym], priority? : Int32) -> Unit
+pub fn CfgGrammar::new(String) -> Self
+pub fn CfgGrammar::parse(Self, ArrayView[(String, String)], strategy? : Disambiguate, file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[@cst.SyntaxNode[String]]
+pub fn CfgGrammar::parse_forest(Self, ArrayView[(String, String)], file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[ParseForest]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CfgRule {
+  id : Int32
+  lhs : String
+  rhs : Array[CfgSym]
+  priority : Int32
+}
+pub fn CfgRule::equal(Self, Self) -> Bool
+pub fn CfgRule::not_equal(Self, Self) -> Bool
+pub fn CfgRule::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, Hash, @debug.Debug)
+pub(all) enum CfgSym {
+  Term(String)
+  NonTerm(String)
+}
+pub fn CfgSym::equal(Self, Self) -> Bool
+pub fn CfgSym::hash(Self) -> Int32
+pub fn CfgSym::hash_combine(Self, Hasher) -> Unit
+pub fn CfgSym::not_equal(Self, Self) -> Bool
+pub fn CfgSym::to_repr(Self) -> @debug.Repr
+
+pub(all) enum Disambiguate {
+  PreferFirst
+  PreferPriority
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PackedNode {
+  rule_id : Int32
+  priority : Int32
+  children : Array[SppfRef]
+}
+pub fn PackedNode::equal(Self, Self) -> Bool
+pub fn PackedNode::not_equal(Self, Self) -> Bool
+pub fn PackedNode::to_repr(Self) -> @debug.Repr
+
+pub struct ParseForest {
+  nodes : Array[SppfNode]
+  root : SppfRef?
+}
+pub fn ParseForest::derivation_count(Self) -> Int32
+pub fn ParseForest::extract_into(Self, @moonpsec.TreeSink[String], strategy? : Disambiguate) -> Unit
+pub fn ParseForest::to_cst(Self, strategy? : Disambiguate) -> @cst.SyntaxNode[String]?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SppfNode {
+  label : String
+  is_token : Bool
+  token_text : String
+  start : Int32
+  end : Int32
+  alternatives : Array[PackedNode]
+}
+pub fn SppfNode::equal(Self, Self) -> Bool
+pub fn SppfNode::not_equal(Self, Self) -> Bool
+pub fn SppfNode::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, Hash, @debug.Debug)
+pub(all) struct SppfRef {
+  id : Int32
+}
+pub fn SppfRef::equal(Self, Self) -> Bool
+pub fn SppfRef::hash(Self) -> Int32
+pub fn SppfRef::hash_combine(Self, Hasher) -> Unit
+pub fn SppfRef::not_equal(Self, Self) -> Bool
+pub fn SppfRef::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

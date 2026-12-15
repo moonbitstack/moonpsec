@@ -1,0 +1,87 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonpsec/cst"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitstack/moonpsec",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub struct CstSink[K] {
+  // private fields
+}
+pub fn[K] CstSink::as_sink(Self[K]) -> @moonpsec.TreeSink[K]
+pub fn[K] CstSink::finish(Self[K]) -> SyntaxNode[K]?
+pub fn[K] CstSink::new() -> Self[K]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GreenElement[K] {
+  Node(GreenNode[K])
+  Token(GreenToken[K])
+}
+pub fn[K : Eq] GreenElement::equal(Self[K], Self[K]) -> Bool
+pub fn[K : Eq] GreenElement::not_equal(Self[K], Self[K]) -> Bool
+pub fn[K] GreenElement::text_len(Self[K]) -> Int32
+pub fn[K : @debug.Debug] GreenElement::to_repr(Self[K]) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GreenNode[K] {
+  kind : K
+  text_len : Int32
+  children : Array[GreenElement[K]]
+}
+pub fn[K : Eq] GreenNode::equal(Self[K], Self[K]) -> Bool
+pub fn[K] GreenNode::new(K, Array[GreenElement[K]]) -> Self[K]
+pub fn[K : Eq] GreenNode::not_equal(Self[K], Self[K]) -> Bool
+pub fn[K] GreenNode::text(Self[K]) -> String
+pub fn[K : @debug.Debug] GreenNode::to_repr(Self[K]) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GreenToken[K] {
+  kind : K
+  text : String
+}
+pub fn[K : Eq] GreenToken::equal(Self[K], Self[K]) -> Bool
+pub fn[K : Eq] GreenToken::not_equal(Self[K], Self[K]) -> Bool
+pub fn[K : @debug.Debug] GreenToken::to_repr(Self[K]) -> @debug.Repr
+
+pub struct IncrementalTree[K] {
+  mut text : String
+  mut root : SyntaxNode[K]
+  mut reused_subtrees : Int32
+}
+pub fn[K] IncrementalTree::apply_edit(Self[K], TextEdit, (String) -> SyntaxNode[K]) -> SyntaxNode[K]
+pub fn[K] IncrementalTree::new(String, SyntaxNode[K]) -> Self[K]
+
+#derive(Eq, @debug.Debug)
+pub struct SyntaxNode[K] {
+  green : GreenNode[K]
+  offset : Int32
+}
+pub fn[K] SyntaxNode::children(Self[K]) -> Array[Self[K]]
+pub fn[K] SyntaxNode::end(Self[K]) -> Int32
+pub fn[K : Eq] SyntaxNode::equal(Self[K], Self[K]) -> Bool
+pub fn[K] SyntaxNode::kind(Self[K]) -> K
+pub fn[K] SyntaxNode::new_root(GreenNode[K]) -> Self[K]
+pub fn[K : Eq] SyntaxNode::not_equal(Self[K], Self[K]) -> Bool
+pub fn[K] SyntaxNode::start(Self[K]) -> Int32
+pub fn[K] SyntaxNode::text(Self[K]) -> String
+pub fn[K : @debug.Debug] SyntaxNode::to_repr(Self[K]) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TextEdit {
+  start : Int32
+  end : Int32
+  replacement : String
+}
+pub fn TextEdit::equal(Self, Self) -> Bool
+pub fn TextEdit::not_equal(Self, Self) -> Bool
+pub fn TextEdit::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

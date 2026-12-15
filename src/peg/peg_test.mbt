@@ -1,20 +1,21 @@
-///|
-priv struct HexRule {
-  tag : Int32
-}
+// Copyright 2026 Leo Cheng
+// SPDX-License-Identifier: Apache-2.0
 
 ///|
-impl @peg.CustomRule for HexRule with fn parse(self, input, pos) {
-  let _ = self.tag
-  let s = input.to_owned()
+priv struct HexRule {}
+
+///|
+impl @peg.CustomRule for HexRule with fn parse(_, input, pos) {
   let mut cur = pos
-  if cur + 2 > s.length() || s[cur] != '0' || s[cur + 1] != 'x' {
+  if cur + 2 > input.length() ||
+    input.unsafe_get(cur) != '0'.to_int().to_uint16() ||
+    input.unsafe_get(cur + 1) != 'x'.to_int().to_uint16() {
     return None
   }
   cur += 2
   let start = cur
-  while cur < s.length() {
-    let c = s[cur].to_int().unsafe_to_char()
+  while cur < input.length() {
+    let c = input.unsafe_get(cur).to_int().unsafe_to_char()
     if (c >= '0' && c <= '9') ||
       (c >= 'a' && c <= 'f') ||
       (c >= 'A' && c <= 'F') {
@@ -26,48 +27,73 @@ impl @peg.CustomRule for HexRule with fn parse(self, input, pos) {
   if cur == start {
     None
   } else {
-    Some((s[pos:cur].to_owned(), cur))
+    Some((input.clamped_view(start=pos, end=cur).to_owned(), cur))
   }
 }
 
 ///|
-test "pest-style peg dsl, ordered choice, lookahead and CustomRule" {
+test "peg parse builds lossless CST and validates via ValidateSink" {
   let dsl =
     #|ident = { !"end" ~ ('a'..'z' | '0'..'9' | '_')+ }
     #|pair  = { ident ~ "=" ~ (@hex | '0'..'9'+) }
     #|
   let g = match @peg.parse_grammar(dsl) {
-    Ok(gram) => gram
-    Err(e) => {
-      assert_eq(e, "")
-      @peg.Grammar::new()
-    }
+    Ok(g) => g
+    Err(d) => abort(d.message)
   }
-  g.register_custom("hex", HexRule::{ tag: 0, })
+  g.register_custom("hex", HexRule::{ })
+  let out = g.parse("pair", "mask_0=0xFF0A")
+  @test.assert_eq(out.is_ok(), true)
+  let root = out.value.unwrap()
+  @test.assert_eq(root.text(), "mask_0=0xFF0A")
+  @test.assert_eq(g.validate("pair", "mask_0=0xFF0A"), true)
+  @test.assert_eq(g.validate("pair", "end=1"), false)
+}
 
-  match g.parse("pair", "mask_0=0xFF0A") {
-    Ok(m) => {
-      assert_eq(m.text, "mask_0=0xFF0A")
-      assert_eq(m.children.length(), 2)
-      assert_eq(m.children[0].text, "mask_0")
-      assert_eq(m.children[1].text, "0xFF0A")
-    }
-    Err(e) => assert_eq(e, "")
+///|
+test "Warth left recursion: direct and indirect seed growing" {
+  let dsl =
+    #|expr = { expr ~ "+" ~ num | num }
+    #|num  = { '0'..'9'+ }
+    #|
+  let g = match @peg.parse_grammar(dsl) {
+    Ok(g) => g
+    Err(d) => abort(d.message)
   }
+  let out = g.parse("expr", "1+2+34")
+  @test.assert_eq(out.is_ok(), true)
+  let root = out.value.unwrap()
+  @test.assert_eq(root.text(), "1+2+34")
 
-  // Ordered-choice fallback to decimal
-  match g.parse("pair", "cnt=42") {
-    Ok(m) => {
-      assert_eq(m.text, "cnt=42")
-      assert_eq(m.children.length(), 1)
-      assert_eq(m.children[0].text, "cnt")
-    }
-    Err(e) => assert_eq(e, "")
+  // Indirect mutual left recursion: a -> b 'x' | 'y'; b -> a 'z' | 'w'
+  let mutual =
+    #|a = { b ~ "x" | "y" }
+    #|b = { a ~ "z" | "w" }
+    #|
+  let mg = match @peg.parse_grammar(mutual) {
+    Ok(g) => g
+    Err(d) => abort(d.message)
   }
+  let mout = mg.parse("a", "wxzx")
+  @test.assert_eq(mout.is_ok(), true)
+  @test.assert_eq(mout.value.unwrap().text(), "wxzx")
+}
 
-  // Negative lookahead rejects "end"
-  match g.parse("ident", "end") {
-    Ok(_) => assert_true(false)
-    Err(_) => ()
+///|
+test "Cut ^ suppresses backtracking and Atomic/Silent control CST" {
+  let dsl =
+    #|stmt = { "let" ~ ^ ~ _(" ") ~ @('a'..'z'+) ~ "=" ~ '0'..'9'+ | "let" ~ 'a'..'z'+ }
+    #|
+  let g = match @peg.parse_grammar(dsl) {
+    Ok(g) => g
+    Err(d) => abort(d.message)
   }
+  let ok = g.parse("stmt", "let foo=42")
+  @test.assert_eq(ok.is_ok(), true)
+  @test.assert_eq(ok.value.unwrap().text(), "letfoo=42")
+
+  // After "let" + ^, failing to match "=" must NOT backtrack to second alt!
+  let bad = g.parse("stmt", "letfoo")
+  @test.assert_eq(bad.is_ok(), false)
+  @test.assert_eq(bad.diagnostics.length() > 0, true)
 }

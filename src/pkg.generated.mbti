@@ -27,6 +27,8 @@ pub fn[T] choice(Array[Parser[T]]) -> Parser[T]
 
 pub let control : Parser[Char]
 
+pub fn cpct_recover(ArrayView[String], ArrayView[String], max_cost? : Int32) -> Array[RepairSeq]
+
 pub let crlf : Parser[Unit]
 
 pub let digit : Parser[Char]
@@ -98,6 +100,79 @@ pub let upper : Parser[Char]
 // Errors
 
 // Types and methods
+pub struct AstSink[K, Out] {
+  mut root : Out?
+  // private fields
+}
+pub fn[K, Out] AstSink::as_sink(Self[K, Out]) -> TreeSink[K]
+pub fn[K, Out] AstSink::finish(Self[K, Out]) -> Out?
+pub fn[K, Out] AstSink::new(on_token~ : (K, String) -> Out, on_node~ : (K, Array[Out]) -> Out) -> Self[K, Out]
+
+pub struct CtxParser[Ctx, T] {
+  // private fields
+}
+pub fn[Ctx, T, U] CtxParser::and_then(Self[Ctx, T], (T) -> Self[Ctx, U]) -> Self[Ctx, U]
+pub fn[Ctx, T] CtxParser::attempt(Self[Ctx, T]) -> Self[Ctx, T]
+pub fn[Ctx] CtxParser::get_ctx() -> Self[Ctx, Ctx]
+pub fn[Ctx, T] CtxParser::lift(Parser[T]) -> Self[Ctx, T]
+pub fn[Ctx, T, U] CtxParser::map(Self[Ctx, T], (T) -> U) -> Self[Ctx, U]
+pub fn[Ctx] CtxParser::modify_ctx((Ctx) -> Ctx) -> Self[Ctx, Unit]
+pub fn[Ctx, T] CtxParser::new((State, Ctx) -> (Reply[T], Ctx)) -> Self[Ctx, T]
+pub fn[Ctx, T] CtxParser::or(Self[Ctx, T], Self[Ctx, T]) -> Self[Ctx, T]
+pub fn[Ctx] CtxParser::put_ctx(Ctx) -> Self[Ctx, Unit]
+pub fn[Ctx, T] CtxParser::run(Self[Ctx, T], StringView, Ctx, tab? : Int32) -> Result[(T, Ctx), Refused]
+
+pub struct DiagCollector {
+  diagnostics : Array[Diagnostic]
+}
+pub fn DiagCollector::has_errors(Self) -> Bool
+pub fn DiagCollector::new() -> Self
+pub impl DiagSink for DiagCollector
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DiagLabel {
+  span : Span
+  message : String
+  primary : Bool
+}
+pub fn DiagLabel::equal(Self, Self) -> Bool
+pub fn DiagLabel::not_equal(Self, Self) -> Bool
+pub fn DiagLabel::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Diagnostic {
+  severity : Severity
+  code : String
+  message : String
+  labels : Array[DiagLabel]
+  notes : Array[String]
+  suggestions : Array[Suggestion]
+}
+pub fn Diagnostic::equal(Self, Self) -> Bool
+pub fn Diagnostic::error(String, code? : String) -> Self
+pub fn Diagnostic::not_equal(Self, Self) -> Bool
+pub fn Diagnostic::to_repr(Self) -> @debug.Repr
+pub fn Diagnostic::with_label(Self, Span, String, primary? : Bool) -> Self
+pub fn Diagnostic::with_note(Self, String) -> Self
+pub fn Diagnostic::with_suggestion(Self, Span, String, String) -> Self
+
+pub struct DynamicOpTable[T] {
+  // private fields
+}
+pub fn[T] DynamicOpTable::build(Self[T], Parser[T]) -> Parser[T]
+pub fn[T] DynamicOpTable::new() -> Self[T]
+pub fn[T] DynamicOpTable::register(Self[T], Int32, Operator[T]) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) enum EditOp {
+  Insert(String)
+  Delete(String)
+  Shift(String)
+}
+pub fn EditOp::equal(Self, Self) -> Bool
+pub fn EditOp::not_equal(Self, Self) -> Bool
+pub fn EditOp::to_repr(Self) -> @debug.Repr
+
 pub struct Feeder[T] {
   parser : Parser[T]
   text : @ref.Ref[String]
@@ -107,6 +182,38 @@ pub struct Feeder[T] {
 pub fn[T] Feeder::feed(Self[T], StringView) -> Progress[T]
 pub fn[T] Feeder::finish(Self[T]) -> Result[T, Refused]
 pub fn[T] Feeder::text(Self[T]) -> StringView
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) struct FileId {
+  id : Int32
+}
+pub fn FileId::compare(Self, Self) -> Int32
+pub fn FileId::equal(Self, Self) -> Bool
+pub fn FileId::hash(Self) -> Int32
+pub fn FileId::hash_combine(Self, Hasher) -> Unit
+pub fn FileId::not_equal(Self, Self) -> Bool
+pub fn FileId::to_repr(Self) -> @debug.Repr
+
+pub struct IndentLayout {
+  // private fields
+}
+pub fn IndentLayout::current(Self) -> Int32
+pub fn IndentLayout::new(base? : Int32) -> Self
+pub fn IndentLayout::pop_to(Self, Int32) -> (Self, Int32)?
+pub fn IndentLayout::push(Self, Int32) -> Self?
+
+pub struct Input[Sym] {
+  // private fields
+}
+pub fn[Sym] Input::advance(Self[Sym]) -> Sym?
+pub fn[Sym] Input::checkpoint(Self[Sym]) -> Int32
+pub fn[Sym] Input::commit(Self[Sym]) -> Unit
+pub fn[Sym] Input::is_eof(Self[Sym]) -> Bool
+pub fn[Sym] Input::new(peek~ : () -> Sym?, peek_at~ : (Int32) -> Sym?, advance~ : () -> Sym?, pos~ : () -> Int32, checkpoint~ : () -> Int32, restore~ : (Int32) -> Unit, commit~ : () -> Unit, is_eof~ : () -> Bool) -> Self[Sym]
+pub fn[Sym] Input::peek(Self[Sym]) -> Sym?
+pub fn[Sym] Input::peek_at(Self[Sym], Int32) -> Sym?
+pub fn[Sym] Input::pos(Self[Sym]) -> Int32
+pub fn[Sym] Input::restore(Self[Sym], Int32) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Item {
@@ -125,6 +232,16 @@ pub(all) enum Operator[T] {
   Postfix(Parser[(T) -> T])
   Ternary(Parser[Parser[(T, T, T) -> T]])
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParseOutput[T] {
+  value : T?
+  diagnostics : Array[Diagnostic]
+}
+pub fn[T : Eq] ParseOutput::equal(Self[T], Self[T]) -> Bool
+pub fn[T] ParseOutput::is_ok(Self[T]) -> Bool
+pub fn[T : Eq] ParseOutput::not_equal(Self[T], Self[T]) -> Bool
+pub fn[T : @debug.Debug] ParseOutput::to_repr(Self[T]) -> @debug.Repr
 
 pub struct Parser[T] {
   rule : (State) -> Reply[T]
@@ -146,6 +263,7 @@ pub fn[T] Parser::not_followed_by(Self[T]) -> Self[Unit]
 pub fn[T] Parser::optional(Self[T]) -> Self[T?]
 pub fn[T] Parser::or(Self[T], Self[T]) -> Self[T]
 pub fn[T] Parser::or_else(Self[T], T) -> Self[T]
+pub fn[T, S] Parser::recover_until(Self[T], Self[S], T) -> Self[Repair[T]]
 pub fn[T] Parser::recover_with(Self[T], (Refused) -> Self[T]) -> Self[Repair[T]]
 pub fn[T, S] Parser::sep_by(Self[T], Self[S]) -> Self[Array[T]]
 pub fn[T, S] Parser::sep_by1(Self[T], Self[S]) -> Self[Array[T]]
@@ -184,6 +302,7 @@ pub(all) struct Refused {
 pub fn Refused::merge(Self, Self) -> Self
 pub fn Refused::message(Self) -> String
 pub fn Refused::pretty(Self, StringView, tab? : Int32) -> String
+pub fn Refused::to_diagnostic(Self, FileId) -> Diagnostic
 pub fn Refused::to_string(Self) -> String
 
 #derive(@debug.Debug)
@@ -192,11 +311,67 @@ pub(all) struct Repair[T] {
   refusal : Refused?
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) struct RepairSeq {
+  ops : Array[EditOp]
+  cost : Int32
+}
+pub fn RepairSeq::equal(Self, Self) -> Bool
+pub fn RepairSeq::not_equal(Self, Self) -> Bool
+pub fn RepairSeq::to_repr(Self) -> @debug.Repr
+
 pub enum Reply[T] {
   Value(T, State)
   Problem(Refused, Bool)
   Starved(Int32)
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Severity {
+  Error
+  Warning
+  Note
+  Help
+}
+pub fn Severity::equal(Self, Self) -> Bool
+pub fn Severity::not_equal(Self, Self) -> Bool
+pub fn Severity::to_repr(Self) -> @debug.Repr
+
+pub struct SourceFile {
+  id : FileId
+  name : String
+  text : String
+  // private fields
+}
+pub fn SourceFile::line_col(Self, Int32) -> (Int32, Int32)
+pub fn SourceFile::line_count(Self) -> Int32
+pub fn SourceFile::line_text(Self, Int32) -> String
+pub fn SourceFile::new(FileId, String, String) -> Self
+
+pub struct SourceMap {
+  // private fields
+}
+pub fn SourceMap::add(Self, String, String) -> FileId
+pub fn SourceMap::get(Self, FileId) -> SourceFile?
+pub fn SourceMap::new() -> Self
+pub fn SourceMap::snippet(Self, Span) -> String
+
+#derive(Eq, Hash, @debug.Debug)
+pub(all) struct Span {
+  file : FileId
+  start : Int32
+  end : Int32
+}
+pub fn Span::contains(Self, Int32) -> Bool
+pub fn Span::equal(Self, Self) -> Bool
+pub fn Span::hash(Self) -> Int32
+pub fn Span::hash_combine(Self, Hasher) -> Unit
+pub fn Span::is_empty(Self) -> Bool
+pub fn Span::len(Self) -> Int32
+pub fn Span::merge(Self, Self) -> Self
+pub fn Span::new(FileId, Int32, Int32) -> Self
+pub fn Span::not_equal(Self, Self) -> Bool
+pub fn Span::to_repr(Self) -> @debug.Repr
 
 pub struct State {
   text : StringView
@@ -207,6 +382,78 @@ pub struct State {
   tab : Int32
 }
 
+#derive(Eq, @debug.Debug)
+pub(all) struct Suggestion {
+  span : Span
+  replacement : String
+  message : String
+}
+pub fn Suggestion::equal(Self, Self) -> Bool
+pub fn Suggestion::not_equal(Self, Self) -> Bool
+pub fn Suggestion::to_repr(Self) -> @debug.Repr
+
+pub struct TokenInput[Tok] {
+  // private fields
+}
+pub fn[Tok] TokenInput::as_input(Self[Tok]) -> Input[Tok]
+pub fn[Tok] TokenInput::new(ArrayView[Tok]) -> Self[Tok]
+
+pub struct TreeSink[K] {
+  // private fields
+}
+pub fn[K] TreeSink::error(Self[K], String, Int32, Int32) -> Unit
+pub fn[K] TreeSink::finish_node(Self[K]) -> Unit
+pub fn[K] TreeSink::new(start_node~ : (K) -> Unit, token~ : (K, String) -> Unit, finish_node~ : () -> Unit, error~ : (String, Int32, Int32) -> Unit) -> Self[K]
+pub fn[K] TreeSink::start_node(Self[K], K) -> Unit
+pub fn[K] TreeSink::token(Self[K], K, String) -> Unit
+
+pub struct TypeScope {
+  // private fields
+}
+pub fn TypeScope::define_type(Self, String) -> Self
+pub fn TypeScope::is_type(Self, String) -> Bool
+pub fn TypeScope::new() -> Self
+pub fn TypeScope::pop_scope(Self) -> Self
+pub fn TypeScope::push_scope(Self) -> Self
+
+pub struct Utf16Input {
+  // private fields
+}
+pub fn Utf16Input::as_input(Self) -> Input[Char]
+pub fn Utf16Input::new(StringView) -> Self
+pub impl CharInput for Utf16Input
+
+pub struct Utf8Input {
+  // private fields
+}
+pub fn Utf8Input::as_input(Self) -> Input[Char]
+pub fn Utf8Input::new(BytesView) -> Self
+pub impl CharInput for Utf8Input
+
+pub struct ValidateSink[K] {
+  mut node_count : Int32
+  mut token_count : Int32
+  errors : Array[(String, Int32, Int32)]
+  // private fields
+}
+pub fn[K] ValidateSink::as_sink(Self[K]) -> TreeSink[K]
+pub fn[K] ValidateSink::is_valid(Self[K]) -> Bool
+pub fn[K] ValidateSink::new() -> Self[K]
+
 // Type aliases
 
 // Traits
+pub(open) trait CharInput {
+  fn peek(Self) -> Char?
+  fn peek_at(Self, Int32) -> Char?
+  fn advance(Self) -> Char?
+  fn pos(Self) -> Int32
+  fn checkpoint(Self) -> Int32
+  fn restore(Self, Int32) -> Unit
+  fn commit(Self) -> Unit
+  fn is_eof(Self) -> Bool
+}
+
+pub(open) trait DiagSink {
+  fn emit(Self, Diagnostic) -> Unit
+}

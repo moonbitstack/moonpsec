@@ -1,0 +1,9 @@
+import {
+  "moonbitstack/moonpsec" @psec,
+  "moonbitstack/moonpsec/lex",
+  "moonbitstack/moonpsec/lr",
+  "moonbitstack/moonpsec/glr",
+  "moonbitstack/moonpsec/diag",
+}
+
+pkgtype(kind: "executable")

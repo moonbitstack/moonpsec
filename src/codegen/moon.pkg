@@ -1,5 +1,4 @@
-// Code generator translating `#psec.peg` and `#psec.rule` struct attributes
-// into static `@peg.PegExpr` AST builders with compile-time left-recursion detection.
+// Code generators for `#psec.peg`, `#psec.lex`, and `#psec.lr` attributes.
 // https://github.com/moonbitstack/moonast
 
 import {
@@ -7,4 +6,12 @@ import {
   "moonbitstack/moonast/gen",
   "moonbitstack/moonast/quote",
   "moonbitstack/moonpsec/peg",
+  "moonbitstack/moonpsec/lex",
+  "moonbitstack/moonpsec/lr",
 }
+
+import {
+  "moonbitstack/moonpsec" @psec,
+  "moonbitstack/moonpsec/glr",
+  "moonbitstack/moonpsec/cst",
+} for "test"

@@ -1,0 +1,76 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonpsec/lex"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitstack/moonpsec",
+}
+
+// Values
+pub fn compile_dfa(ArrayView[(Regex, Int32)]) -> DfaTable
+
+// Errors
+
+// Types and methods
+pub struct DfaTable {
+  num_states : Int32
+  num_classes : Int32
+  byte_class : Array[Int32]
+  transitions : Array[Int32]
+  accept_rule : Array[Int32]
+  start_state : Int32
+  unminimized_states : Int32
+}
+pub fn DfaTable::match_longest(Self, BytesView, Int32) -> (Int32, Int32)?
+
+pub(all) struct LexRule[K] {
+  kind : K
+  pattern : Regex
+  priority : Int32
+  skip : Bool
+  push_mode : String?
+  pop_mode : Bool
+}
+pub fn[K] LexRule::new(K, Regex, priority? : Int32, skip? : Bool, push_mode? : String?, pop_mode? : Bool) -> Self[K]
+
+pub struct ModalLexer[K] {
+  // private fields
+}
+pub fn[K] ModalLexer::add_mode(Self[K], String, Array[LexRule[K]]) -> Unit
+pub fn[K] ModalLexer::new(default_mode? : String) -> Self[K]
+pub fn[K] ModalLexer::tokenize(Self[K], String, file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[Array[Token[K]]]
+pub fn[K] ModalLexer::tokenize_input(Self[K], String, file? : @moonpsec.FileId) -> (@moonpsec.TokenInput[Token[K]], Array[@moonpsec.Diagnostic])
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Regex {
+  Empty
+  Byte(Int32)
+  Range(Int32, Int32)
+  Seq(Array[Regex])
+  Alt(Array[Regex])
+  Star(Regex)
+  Plus(Regex)
+  Opt(Regex)
+}
+pub fn Regex::char_range(Char, Char) -> Self
+pub fn Regex::digits() -> Self
+pub fn Regex::equal(Self, Self) -> Bool
+pub fn Regex::ident() -> Self
+pub fn Regex::lit(String) -> Self
+pub fn Regex::not_equal(Self, Self) -> Bool
+pub fn Regex::to_repr(Self) -> @debug.Repr
+pub fn Regex::whitespace() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Token[K] {
+  kind : K
+  text : String
+  span : @moonpsec.Span
+}
+pub fn[K : Eq] Token::equal(Self[K], Self[K]) -> Bool
+pub fn[K : Eq] Token::not_equal(Self[K], Self[K]) -> Bool
+pub fn[K : @debug.Debug] Token::to_repr(Self[K]) -> @debug.Repr
+
+// Type aliases
+
+// Traits

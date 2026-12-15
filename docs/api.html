@@ -61,16 +61,41 @@
       <ul>
         <li><a href="#api-top">moonpsec</a>
 <li><a href="#api-types">types</a><ol class="sub">
+<li><a href="#api-astsink">AstSink</a></li>
+<li><a href="#api-ctxparser">CtxParser</a></li>
+<li><a href="#api-diagcollector">DiagCollector</a></li>
+<li><a href="#api-diaglabel">DiagLabel</a></li>
+<li><a href="#api-diagnostic">Diagnostic</a></li>
+<li><a href="#api-dynamicoptable">DynamicOpTable</a></li>
+<li><a href="#api-editop">EditOp</a></li>
 <li><a href="#api-feeder">Feeder</a></li>
+<li><a href="#api-fileid">FileId</a></li>
+<li><a href="#api-indentlayout">IndentLayout</a></li>
+<li><a href="#api-input">Input</a></li>
 <li><a href="#api-item">Item</a></li>
 <li><a href="#api-operator">Operator</a></li>
+<li><a href="#api-parseoutput">ParseOutput</a></li>
 <li><a href="#api-parser">Parser</a></li>
 <li><a href="#api-position">Position</a></li>
 <li><a href="#api-progress">Progress</a></li>
 <li><a href="#api-refused">Refused</a></li>
 <li><a href="#api-repair">Repair</a></li>
+<li><a href="#api-repairseq">RepairSeq</a></li>
 <li><a href="#api-reply">Reply</a></li>
+<li><a href="#api-severity">Severity</a></li>
+<li><a href="#api-sourcefile">SourceFile</a></li>
+<li><a href="#api-sourcemap">SourceMap</a></li>
+<li><a href="#api-span">Span</a></li>
 <li><a href="#api-state">State</a></li>
+<li><a href="#api-suggestion">Suggestion</a></li>
+<li><a href="#api-tokeninput">TokenInput</a></li>
+<li><a href="#api-treesink">TreeSink</a></li>
+<li><a href="#api-typescope">TypeScope</a></li>
+<li><a href="#api-utf16input">Utf16Input</a></li>
+<li><a href="#api-utf8input">Utf8Input</a></li>
+<li><a href="#api-validatesink">ValidateSink</a></li>
+<li><a href="#api-charinput">CharInput</a></li>
+<li><a href="#api-diagsink">DiagSink</a></li>
 </ol></li>
 <li><a href="#api-values">values</a><ol class="sub">
 <li><a href="#api-alpha_num">alpha_num</a></li>
@@ -102,6 +127,7 @@
 <li><a href="#api-char">char</a></li>
 <li><a href="#api-char_ci">char_ci</a></li>
 <li><a href="#api-choice">choice</a></li>
+<li><a href="#api-cpct_recover">cpct_recover</a></li>
 <li><a href="#api-fail">fail</a></li>
 <li><a href="#api-feeder">feeder</a></li>
 <li><a href="#api-make_expr_parser">make_expr_parser</a></li>
@@ -125,6 +151,83 @@
     <div class="ref-body">
       <section id="api-top"><div class="band-head"><h2>moonpsec</h2><span class="route">moonbitstack/moonpsec</span></div><p>Everything a grammar can name: the parsers that read a character or a run of them, the combinators that build bigger parsers out of smaller ones, the four ways to run one, and what comes back when the text is refused.</p></section>
 <section id="api-types"><h2 class="group">types</h2>
+<div class="entry" id="api-astsink">
+<h3><span class="kind">struct</span>AstSink</h3>
+<p>Event-driven bottom-up AST builder sink: <code>on_token</code> maps a leaf token,
+<code>on_node</code> folds a node kind and its child outputs into an <code>Out</code>.</p>
+<pre class="sig">pub struct AstSink[K, Out] {</pre>
+<ul class="variants"><li><code>mut root : Out?</code></li><li><code>// private fields</code></li></ul>
+<div class="member" id="api-astsink-as_sink"><pre class="sig">pub fn[K, Out] AstSink::as_sink(Self[K, Out]) -&gt; TreeSink[K]</pre></div>
+<div class="member" id="api-astsink-finish"><pre class="sig">pub fn[K, Out] AstSink::finish(Self[K, Out]) -&gt; Out?</pre></div>
+<div class="member" id="api-astsink-new"><pre class="sig">pub fn[K, Out] AstSink::new(on_token~ : (K, String) -&gt; Out, on_node~ : (K, Array[Out]) -&gt; Out) -&gt; Self[K, Out]</pre></div>
+</div>
+<div class="entry" id="api-ctxparser">
+<h3><span class="kind">struct</span>CtxParser</h3>
+<p>Backtrackable context-sensitive parser <code>(State, Ctx) -&gt; (Reply[T], Ctx)</code>.</p>
+<pre class="sig">pub struct CtxParser[Ctx, T] {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-ctxparser-and_then"><pre class="sig">pub fn[Ctx, T, U] CtxParser::and_then(Self[Ctx, T], (T) -&gt; Self[Ctx, U]) -&gt; Self[Ctx, U]</pre></div>
+<div class="member" id="api-ctxparser-attempt"><pre class="sig">pub fn[Ctx, T] CtxParser::attempt(Self[Ctx, T]) -&gt; Self[Ctx, T]</pre></div>
+<div class="member" id="api-ctxparser-get_ctx"><pre class="sig">pub fn[Ctx] CtxParser::get_ctx() -&gt; Self[Ctx, Ctx]</pre></div>
+<div class="member" id="api-ctxparser-lift"><pre class="sig">pub fn[Ctx, T] CtxParser::lift(Parser[T]) -&gt; Self[Ctx, T]</pre><p>Lifts a context-free <code>Parser[T]</code> into <code>CtxParser[Ctx, T]</code>.</p></div>
+<div class="member" id="api-ctxparser-map"><pre class="sig">pub fn[Ctx, T, U] CtxParser::map(Self[Ctx, T], (T) -&gt; U) -&gt; Self[Ctx, U]</pre></div>
+<div class="member" id="api-ctxparser-modify_ctx"><pre class="sig">pub fn[Ctx] CtxParser::modify_ctx((Ctx) -&gt; Ctx) -&gt; Self[Ctx, Unit]</pre></div>
+<div class="member" id="api-ctxparser-new"><pre class="sig">pub fn[Ctx, T] CtxParser::new((State, Ctx) -&gt; (Reply[T], Ctx)) -&gt; Self[Ctx, T]</pre></div>
+<div class="member" id="api-ctxparser-or"><pre class="sig">pub fn[Ctx, T] CtxParser::or(Self[Ctx, T], Self[Ctx, T]) -&gt; Self[Ctx, T]</pre><p>Ordered choice with full context rollback on uncommitted failure.</p></div>
+<div class="member" id="api-ctxparser-put_ctx"><pre class="sig">pub fn[Ctx] CtxParser::put_ctx(Ctx) -&gt; Self[Ctx, Unit]</pre></div>
+<div class="member" id="api-ctxparser-run"><pre class="sig">pub fn[Ctx, T] CtxParser::run(Self[Ctx, T], StringView, Ctx, tab? : Int32) -&gt; Result[(T, Ctx), Refused]</pre></div>
+</div>
+<div class="entry" id="api-diagcollector">
+<h3><span class="kind">struct</span>DiagCollector</h3>
+<p>In-memory diagnostic collector implementing <code>DiagSink</code>.</p>
+<pre class="sig">pub struct DiagCollector {</pre>
+<ul class="variants"><li><code>diagnostics : Array[Diagnostic]</code></li></ul>
+<div class="member" id="api-diagcollector-has_errors"><pre class="sig">pub fn DiagCollector::has_errors(Self) -&gt; Bool</pre></div>
+<div class="member" id="api-diagcollector-new"><pre class="sig">pub fn DiagCollector::new() -&gt; Self</pre></div>
+</div>
+<div class="entry" id="api-diaglabel">
+<h3><span class="kind">struct</span>DiagLabel</h3>
+<p>Highlighted source label attached to a <code>Diagnostic</code>.</p>
+<pre class="sig">pub(all) struct DiagLabel {</pre>
+<ul class="variants"><li><code>span : Span</code></li><li><code>message : String</code></li><li><code>primary : Bool</code></li></ul>
+<p>Derives <code>Eq</code>, <code>Debug</code>.</p>
+<div class="member" id="api-diaglabel-equal"><pre class="sig">pub fn DiagLabel::equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-diaglabel-not_equal"><pre class="sig">pub fn DiagLabel::not_equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-diaglabel-to_repr"><pre class="sig">pub fn DiagLabel::to_repr(Self) -&gt; @debug.Repr</pre></div>
+</div>
+<div class="entry" id="api-diagnostic">
+<h3><span class="kind">struct</span>Diagnostic</h3>
+<p>Structured compiler/parser diagnostic shared across all <code>moonpsec</code> engines.</p>
+<pre class="sig">pub(all) struct Diagnostic {</pre>
+<ul class="variants"><li><code>severity : Severity</code></li><li><code>code : String</code></li><li><code>message : String</code></li><li><code>labels : Array[DiagLabel]</code></li><li><code>notes : Array[String]</code></li><li><code>suggestions : Array[Suggestion]</code></li></ul>
+<p>Derives <code>Eq</code>, <code>Debug</code>.</p>
+<div class="member" id="api-diagnostic-equal"><pre class="sig">pub fn Diagnostic::equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-diagnostic-error"><pre class="sig">pub fn Diagnostic::error(String, code? : String) -&gt; Self</pre><p>Creates an error diagnostic with <code>message</code>.</p></div>
+<div class="member" id="api-diagnostic-not_equal"><pre class="sig">pub fn Diagnostic::not_equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-diagnostic-to_repr"><pre class="sig">pub fn Diagnostic::to_repr(Self) -&gt; @debug.Repr</pre></div>
+<div class="member" id="api-diagnostic-with_label"><pre class="sig">pub fn Diagnostic::with_label(Self, Span, String, primary? : Bool) -&gt; Self</pre><p>Attaches a primary or secondary source label.</p></div>
+<div class="member" id="api-diagnostic-with_note"><pre class="sig">pub fn Diagnostic::with_note(Self, String) -&gt; Self</pre><p>Attaches an explanatory note.</p></div>
+<div class="member" id="api-diagnostic-with_suggestion"><pre class="sig">pub fn Diagnostic::with_suggestion(Self, Span, String, String) -&gt; Self</pre><p>Attaches a fix suggestion.</p></div>
+</div>
+<div class="entry" id="api-dynamicoptable">
+<h3><span class="kind">struct</span>DynamicOpTable</h3>
+<p>Runtime-extensible operator precedence table (Haskell/Lean/Coq style).</p>
+<pre class="sig">pub struct DynamicOpTable[T] {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-dynamicoptable-build"><pre class="sig">pub fn[T] DynamicOpTable::build(Self[T], Parser[T]) -&gt; Parser[T]</pre></div>
+<div class="member" id="api-dynamicoptable-new"><pre class="sig">pub fn[T] DynamicOpTable::new() -&gt; Self[T]</pre></div>
+<div class="member" id="api-dynamicoptable-register"><pre class="sig">pub fn[T] DynamicOpTable::register(Self[T], Int32, Operator[T]) -&gt; Unit</pre></div>
+</div>
+<div class="entry" id="api-editop">
+<h3><span class="kind">enum</span>EditOp</h3>
+<p>Single edit operation in a CPCT+ bounded error repair sequence.</p>
+<pre class="sig">pub(all) enum EditOp {</pre>
+<ul class="variants"><li><code>Insert(String)</code></li><li><code>Delete(String)</code></li><li><code>Shift(String)</code></li></ul>
+<p>Derives <code>Eq</code>, <code>Debug</code>.</p>
+<div class="member" id="api-editop-equal"><pre class="sig">pub fn EditOp::equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-editop-not_equal"><pre class="sig">pub fn EditOp::not_equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-editop-to_repr"><pre class="sig">pub fn EditOp::to_repr(Self) -&gt; @debug.Repr</pre></div>
+</div>
 <div class="entry" id="api-feeder">
 <h3><span class="kind">struct</span>Feeder</h3>
 <p>Feeds a parser its text a chunk at a time.
@@ -144,6 +247,45 @@ parser given to <a href="#api-run"><code>run</code></a> — reaches <code>Ready<
 <div class="member" id="api-feeder-finish"><pre class="sig">pub fn[T] Feeder::finish(Self[T]) -&gt; Result[T, Refused]</pre><p>Ends the text and returns what the parser made of it, refusing anything it
 did not read.</p></div>
 <div class="member" id="api-feeder-text"><pre class="sig">pub fn[T] Feeder::text(Self[T]) -&gt; StringView</pre><p>The text fed so far, which is what a refusal is rendered against.</p></div>
+</div>
+<div class="entry" id="api-fileid">
+<h3><span class="kind">struct</span>FileId</h3>
+<p>Opaque file identifier inside a <code>SourceMap</code>.</p>
+<pre class="sig">pub(all) struct FileId {</pre>
+<ul class="variants"><li><code>id : Int32</code></li></ul>
+<p>Derives <code>Compare</code>, <code>Eq</code>, <code>Hash</code>, <code>Debug</code>.</p>
+<div class="member" id="api-fileid-compare"><pre class="sig">pub fn FileId::compare(Self, Self) -&gt; Int32</pre></div>
+<div class="member" id="api-fileid-equal"><pre class="sig">pub fn FileId::equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-fileid-hash"><pre class="sig">pub fn FileId::hash(Self) -&gt; Int32</pre></div>
+<div class="member" id="api-fileid-hash_combine"><pre class="sig">pub fn FileId::hash_combine(Self, Hasher) -&gt; Unit</pre></div>
+<div class="member" id="api-fileid-not_equal"><pre class="sig">pub fn FileId::not_equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-fileid-to_repr"><pre class="sig">pub fn FileId::to_repr(Self) -&gt; @debug.Repr</pre></div>
+</div>
+<div class="entry" id="api-indentlayout">
+<h3><span class="kind">struct</span>IndentLayout</h3>
+<p>Python/Haskell/YAML offside indentation stack.</p>
+<pre class="sig">pub struct IndentLayout {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-indentlayout-current"><pre class="sig">pub fn IndentLayout::current(Self) -&gt; Int32</pre></div>
+<div class="member" id="api-indentlayout-new"><pre class="sig">pub fn IndentLayout::new(base? : Int32) -&gt; Self</pre></div>
+<div class="member" id="api-indentlayout-pop_to"><pre class="sig">pub fn IndentLayout::pop_to(Self, Int32) -&gt; (Self, Int32)?</pre></div>
+<div class="member" id="api-indentlayout-push"><pre class="sig">pub fn IndentLayout::push(Self, Int32) -&gt; Self?</pre></div>
+</div>
+<div class="entry" id="api-input">
+<h3><span class="kind">struct</span>Input</h3>
+<p>Generic horizontal input protocol shared across lexers, combinators, PEG,
+LR, and GLR engines over arbitrary symbol types (<code>Char</code>, <code>Byte</code>, <code>Token</code>).</p>
+<pre class="sig">pub struct Input[Sym] {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-input-advance"><pre class="sig">pub fn[Sym] Input::advance(Self[Sym]) -&gt; Sym?</pre></div>
+<div class="member" id="api-input-checkpoint"><pre class="sig">pub fn[Sym] Input::checkpoint(Self[Sym]) -&gt; Int32</pre></div>
+<div class="member" id="api-input-commit"><pre class="sig">pub fn[Sym] Input::commit(Self[Sym]) -&gt; Unit</pre></div>
+<div class="member" id="api-input-is_eof"><pre class="sig">pub fn[Sym] Input::is_eof(Self[Sym]) -&gt; Bool</pre></div>
+<div class="member" id="api-input-new"><pre class="sig">pub fn[Sym] Input::new(peek~ : () -&gt; Sym?, peek_at~ : (Int32) -&gt; Sym?, advance~ : () -&gt; Sym?, pos~ : () -&gt; Int32, checkpoint~ : () -&gt; Int32, restore~ : (Int32) -&gt; Unit, commit~ : () -&gt; Unit, is_eof~ : () -&gt; Bool) -&gt; Self[Sym]</pre><p>Constructs an <code>Input[Sym]</code> from explicit stream operations.</p></div>
+<div class="member" id="api-input-peek"><pre class="sig">pub fn[Sym] Input::peek(Self[Sym]) -&gt; Sym?</pre></div>
+<div class="member" id="api-input-peek_at"><pre class="sig">pub fn[Sym] Input::peek_at(Self[Sym], Int32) -&gt; Sym?</pre></div>
+<div class="member" id="api-input-pos"><pre class="sig">pub fn[Sym] Input::pos(Self[Sym]) -&gt; Int32</pre></div>
+<div class="member" id="api-input-restore"><pre class="sig">pub fn[Sym] Input::restore(Self[Sym], Int32) -&gt; Unit</pre></div>
 </div>
 <div class="entry" id="api-item">
 <h3><span class="kind">enum</span>Item</h3>
@@ -174,6 +316,18 @@ which is what lets <code>a ? b : c</code> be written with the colon only after t
 middle operand has been read — the reference shape for a conditional.</p>
 <pre class="sig">pub(all) enum Operator[T] {</pre>
 <ul class="variants"><li><code>InfixL(Parser[(T, T) -&gt; T])</code></li><li><code>InfixR(Parser[(T, T) -&gt; T])</code></li><li><code>InfixN(Parser[(T, T) -&gt; T])</code></li><li><code>Prefix(Parser[(T) -&gt; T])</code></li><li><code>Postfix(Parser[(T) -&gt; T])</code></li><li><code>Ternary(Parser[Parser[(T, T, T) -&gt; T]])</code></li></ul>
+</div>
+<div class="entry" id="api-parseoutput">
+<h3><span class="kind">struct</span>ParseOutput</h3>
+<p>Unified parse result carrying an optional parsed tree/value alongside
+recovered diagnostics.</p>
+<pre class="sig">pub(all) struct ParseOutput[T] {</pre>
+<ul class="variants"><li><code>value : T?</code></li><li><code>diagnostics : Array[Diagnostic]</code></li></ul>
+<p>Derives <code>Eq</code>, <code>Debug</code>.</p>
+<div class="member" id="api-parseoutput-equal"><pre class="sig">pub fn[T : Eq] ParseOutput::equal(Self[T], Self[T]) -&gt; Bool</pre></div>
+<div class="member" id="api-parseoutput-is_ok"><pre class="sig">pub fn[T] ParseOutput::is_ok(Self[T]) -&gt; Bool</pre></div>
+<div class="member" id="api-parseoutput-not_equal"><pre class="sig">pub fn[T : Eq] ParseOutput::not_equal(Self[T], Self[T]) -&gt; Bool</pre></div>
+<div class="member" id="api-parseoutput-to_repr"><pre class="sig">pub fn[T : @debug.Debug] ParseOutput::to_repr(Self[T]) -&gt; @debug.Repr</pre></div>
 </div>
 <div class="entry" id="api-parser">
 <h3><span class="kind">struct</span>Parser</h3>
@@ -241,6 +395,8 @@ This is the choice that makes a grammar out of alternatives. The refusals
 of both branches are merged, so a reader sees every alternative that was
 available at the place where the text stopped making sense.</p></div>
 <div class="member" id="api-parser-or_else"><pre class="sig">pub fn[T] Parser::or_else(Self[T], T) -&gt; Self[T]</pre><p>Runs a parser if it matches and produces <code>fallback</code> otherwise.</p></div>
+<div class="member" id="api-parser-recover_until"><pre class="sig">pub fn[T, S] Parser::recover_until(Self[T], Self[S], T) -&gt; Self[Repair[T]]</pre><p>Synchronizing error-recovery combinator: on refusal, skips characters until
+<code>sync</code> matches (or EOF) and returns a <code>Repair[T]</code>.</p></div>
 <div class="member" id="api-parser-recover_with"><pre class="sig">pub fn[T] Parser::recover_with(Self[T], (Refused) -&gt; Self[T]) -&gt; Self[Repair[T]]</pre><p>Runs a parser, and when it refuses, runs <code>recover</code> at the place the refusal
 points at, keeping whatever it produces.
 
@@ -323,6 +479,7 @@ which is what a person needs to find it.
 characters around the position; tabs are expanded to eight-column stops so
 the caret lands under the right character. Characters wider than one column
 — CJK ideographs, most emoji — are counted as two.</p></div>
+<div class="member" id="api-refused-to_diagnostic"><pre class="sig">pub fn Refused::to_diagnostic(Self, FileId) -&gt; Diagnostic</pre><p>Converts a legacy combinator <code>Refused</code> into a structured <code>Diagnostic</code>.</p></div>
 <div class="member" id="api-refused-to_string"><pre class="sig">pub fn Refused::to_string(Self) -&gt; String</pre><p>The refusal in one line, prefixed with where it happened: what a log line
 or a test assertion wants.</p></div>
 </div>
@@ -336,6 +493,16 @@ of stopping at the first one.</p>
 <pre class="sig">pub(all) struct Repair[T] {</pre>
 <ul class="variants"><li><code>value : T</code></li><li><code>refusal : Refused?</code></li></ul>
 <p>Derives <code>Debug</code>.</p>
+</div>
+<div class="entry" id="api-repairseq">
+<h3><span class="kind">struct</span>RepairSeq</h3>
+<p>Ranked repair sequence produced by <code>cpct_recover</code>.</p>
+<pre class="sig">pub(all) struct RepairSeq {</pre>
+<ul class="variants"><li><code>ops : Array[EditOp]</code></li><li><code>cost : Int32</code></li></ul>
+<p>Derives <code>Eq</code>, <code>Debug</code>.</p>
+<div class="member" id="api-repairseq-equal"><pre class="sig">pub fn RepairSeq::equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-repairseq-not_equal"><pre class="sig">pub fn RepairSeq::not_equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-repairseq-to_repr"><pre class="sig">pub fn RepairSeq::to_repr(Self) -&gt; @debug.Repr</pre></div>
 </div>
 <div class="entry" id="api-reply">
 <h3><span class="kind">enum</span>Reply</h3>
@@ -352,6 +519,54 @@ says it wants the other branch tried anyway.</p>
 <pre class="sig">pub enum Reply[T] {</pre>
 <ul class="variants"><li><code>Value(T, State)</code></li><li><code>Problem(Refused, Bool)</code></li><li><code>Starved(Int32)</code></li></ul>
 </div>
+<div class="entry" id="api-severity">
+<h3><span class="kind">enum</span>Severity</h3>
+<p>Diagnostic severity level (aligned with LSP / SARIF).</p>
+<pre class="sig">pub(all) enum Severity {</pre>
+<ul class="variants"><li><code>Error</code></li><li><code>Warning</code></li><li><code>Note</code></li><li><code>Help</code></li></ul>
+<p>Derives <code>Eq</code>, <code>Debug</code>.</p>
+<div class="member" id="api-severity-equal"><pre class="sig">pub fn Severity::equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-severity-not_equal"><pre class="sig">pub fn Severity::not_equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-severity-to_repr"><pre class="sig">pub fn Severity::to_repr(Self) -&gt; @debug.Repr</pre></div>
+</div>
+<div class="entry" id="api-sourcefile">
+<h3><span class="kind">struct</span>SourceFile</h3>
+<p>Single source file registered in a <code>SourceMap</code>, with precomputed line-start
+offsets for O(log L) <code>(line, column)</code> lookup.</p>
+<pre class="sig">pub struct SourceFile {</pre>
+<ul class="variants"><li><code>id : FileId</code></li><li><code>name : String</code></li><li><code>text : String</code></li><li><code>// private fields</code></li></ul>
+<div class="member" id="api-sourcefile-line_col"><pre class="sig">pub fn SourceFile::line_col(Self, Int32) -&gt; (Int32, Int32)</pre><p>Converts an offset into 1-based <code>(line, column)</code>.</p></div>
+<div class="member" id="api-sourcefile-line_count"><pre class="sig">pub fn SourceFile::line_count(Self) -&gt; Int32</pre><p>Number of lines in the file (at least 1).</p></div>
+<div class="member" id="api-sourcefile-line_text"><pre class="sig">pub fn SourceFile::line_text(Self, Int32) -&gt; String</pre><p>Returns the 1-based line text (without trailing <code>\r</code> or <code>\n</code>).</p></div>
+<div class="member" id="api-sourcefile-new"><pre class="sig">pub fn SourceFile::new(FileId, String, String) -&gt; Self</pre><p>Registers a file with precomputed line starts.</p></div>
+</div>
+<div class="entry" id="api-sourcemap">
+<h3><span class="kind">struct</span>SourceMap</h3>
+<p>Multi-file registry for diagnostics and source snippets.</p>
+<pre class="sig">pub struct SourceMap {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-sourcemap-add"><pre class="sig">pub fn SourceMap::add(Self, String, String) -&gt; FileId</pre><p>Adds a source file and returns its <code>FileId</code>.</p></div>
+<div class="member" id="api-sourcemap-get"><pre class="sig">pub fn SourceMap::get(Self, FileId) -&gt; SourceFile?</pre><p>Looks up a registered <code>SourceFile</code> by <code>FileId</code>.</p></div>
+<div class="member" id="api-sourcemap-new"><pre class="sig">pub fn SourceMap::new() -&gt; Self</pre><p>Creates an empty <code>SourceMap</code>.</p></div>
+<div class="member" id="api-sourcemap-snippet"><pre class="sig">pub fn SourceMap::snippet(Self, Span) -&gt; String</pre><p>Extracts the substring covered by <code>span</code>, or <code>""</code> if invalid.</p></div>
+</div>
+<div class="entry" id="api-span">
+<h3><span class="kind">struct</span>Span</h3>
+<p>Half-open byte/code-unit span <code>[start, end)</code> within <code>file</code>.</p>
+<pre class="sig">pub(all) struct Span {</pre>
+<ul class="variants"><li><code>file : FileId</code></li><li><code>start : Int32</code></li><li><code>end : Int32</code></li></ul>
+<p>Derives <code>Eq</code>, <code>Hash</code>, <code>Debug</code>.</p>
+<div class="member" id="api-span-contains"><pre class="sig">pub fn Span::contains(Self, Int32) -&gt; Bool</pre><p>Whether <code>offset</code> lies within <code>[start, end)</code>.</p></div>
+<div class="member" id="api-span-equal"><pre class="sig">pub fn Span::equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-span-hash"><pre class="sig">pub fn Span::hash(Self) -&gt; Int32</pre></div>
+<div class="member" id="api-span-hash_combine"><pre class="sig">pub fn Span::hash_combine(Self, Hasher) -&gt; Unit</pre></div>
+<div class="member" id="api-span-is_empty"><pre class="sig">pub fn Span::is_empty(Self) -&gt; Bool</pre><p>Whether the span is empty (<code>start == end</code>).</p></div>
+<div class="member" id="api-span-len"><pre class="sig">pub fn Span::len(Self) -&gt; Int32</pre><p>Length of the span in offsets.</p></div>
+<div class="member" id="api-span-merge"><pre class="sig">pub fn Span::merge(Self, Self) -&gt; Self</pre><p>Returns the smallest span covering both <code>self</code> and <code>other</code> (assuming same file).</p></div>
+<div class="member" id="api-span-new"><pre class="sig">pub fn Span::new(FileId, Int32, Int32) -&gt; Self</pre><p>Creates a <code>Span</code> on <code>file</code> from <code>start</code> to <code>end</code> (clamped so <code>end &gt;= start</code>).</p></div>
+<div class="member" id="api-span-not_equal"><pre class="sig">pub fn Span::not_equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-span-to_repr"><pre class="sig">pub fn Span::to_repr(Self) -&gt; @debug.Repr</pre></div>
+</div>
 <div class="entry" id="api-state">
 <h3><span class="kind">struct</span>State</h3>
 <p>Where a running parser stands: the text, how far into it the parser has
@@ -364,6 +579,85 @@ the state it leaves behind. Nothing is ever mutated, which is what makes
 backtracking a matter of holding on to an older state.</p>
 <pre class="sig">pub struct State {</pre>
 <ul class="variants"><li><code>text : StringView</code></li><li><code>at : Int32</code></li><li><code>line : Int32</code></li><li><code>column : Int32</code></li><li><code>complete : Bool</code></li><li><code>tab : Int32</code></li></ul>
+</div>
+<div class="entry" id="api-suggestion">
+<h3><span class="kind">struct</span>Suggestion</h3>
+<p>Machine-applicable code-fix suggestion attached to a <code>Diagnostic</code>.</p>
+<pre class="sig">pub(all) struct Suggestion {</pre>
+<ul class="variants"><li><code>span : Span</code></li><li><code>replacement : String</code></li><li><code>message : String</code></li></ul>
+<p>Derives <code>Eq</code>, <code>Debug</code>.</p>
+<div class="member" id="api-suggestion-equal"><pre class="sig">pub fn Suggestion::equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-suggestion-not_equal"><pre class="sig">pub fn Suggestion::not_equal(Self, Self) -&gt; Bool</pre></div>
+<div class="member" id="api-suggestion-to_repr"><pre class="sig">pub fn Suggestion::to_repr(Self) -&gt; @debug.Repr</pre></div>
+</div>
+<div class="entry" id="api-tokeninput">
+<h3><span class="kind">struct</span>TokenInput</h3>
+<p>Zero-copy cursor over a pre-tokenized <code>ArrayView[Tok]</code>.</p>
+<pre class="sig">pub struct TokenInput[Tok] {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-tokeninput-as_input"><pre class="sig">pub fn[Tok] TokenInput::as_input(Self[Tok]) -&gt; Input[Tok]</pre></div>
+<div class="member" id="api-tokeninput-new"><pre class="sig">pub fn[Tok] TokenInput::new(ArrayView[Tok]) -&gt; Self[Tok]</pre></div>
+</div>
+<div class="entry" id="api-treesink">
+<h3><span class="kind">struct</span>TreeSink</h3>
+<p>Horizontal syntax-event sink protocol allowing the same grammar to drive
+lossless CST construction, direct AST building, or zero-allocation
+validation without duplicating parser logic.</p>
+<pre class="sig">pub struct TreeSink[K] {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-treesink-error"><pre class="sig">pub fn[K] TreeSink::error(Self[K], String, Int32, Int32) -&gt; Unit</pre></div>
+<div class="member" id="api-treesink-finish_node"><pre class="sig">pub fn[K] TreeSink::finish_node(Self[K]) -&gt; Unit</pre></div>
+<div class="member" id="api-treesink-new"><pre class="sig">pub fn[K] TreeSink::new(start_node~ : (K) -&gt; Unit, token~ : (K, String) -&gt; Unit, finish_node~ : () -&gt; Unit, error~ : (String, Int32, Int32) -&gt; Unit) -&gt; Self[K]</pre></div>
+<div class="member" id="api-treesink-start_node"><pre class="sig">pub fn[K] TreeSink::start_node(Self[K], K) -&gt; Unit</pre></div>
+<div class="member" id="api-treesink-token"><pre class="sig">pub fn[K] TreeSink::token(Self[K], K, String) -&gt; Unit</pre></div>
+</div>
+<div class="entry" id="api-typescope">
+<h3><span class="kind">struct</span>TypeScope</h3>
+<p>Persistent/lexical <code>TypeScope</code> for C/C++ <code>typedef</code> vs identifier disambiguation.</p>
+<pre class="sig">pub struct TypeScope {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-typescope-define_type"><pre class="sig">pub fn TypeScope::define_type(Self, String) -&gt; Self</pre></div>
+<div class="member" id="api-typescope-is_type"><pre class="sig">pub fn TypeScope::is_type(Self, String) -&gt; Bool</pre></div>
+<div class="member" id="api-typescope-new"><pre class="sig">pub fn TypeScope::new() -&gt; Self</pre></div>
+<div class="member" id="api-typescope-pop_scope"><pre class="sig">pub fn TypeScope::pop_scope(Self) -&gt; Self</pre></div>
+<div class="member" id="api-typescope-push_scope"><pre class="sig">pub fn TypeScope::push_scope(Self) -&gt; Self</pre></div>
+</div>
+<div class="entry" id="api-utf16input">
+<h3><span class="kind">struct</span>Utf16Input</h3>
+<p>Zero-copy UTF-16 <code>StringView</code> cursor (surrogate-pair aware) with <code>commit()</code>.</p>
+<pre class="sig">pub struct Utf16Input {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-utf16input-as_input"><pre class="sig">pub fn Utf16Input::as_input(Self) -&gt; Input[Char]</pre></div>
+<div class="member" id="api-utf16input-new"><pre class="sig">pub fn Utf16Input::new(StringView) -&gt; Self</pre></div>
+</div>
+<div class="entry" id="api-utf8input">
+<h3><span class="kind">struct</span>Utf8Input</h3>
+<p>Zero-copy UTF-8 <code>BytesView</code> cursor with Angstrom-style <code>commit()</code>.</p>
+<pre class="sig">pub struct Utf8Input {</pre>
+<ul class="variants"><li><code>// private fields</code></li></ul>
+<div class="member" id="api-utf8input-as_input"><pre class="sig">pub fn Utf8Input::as_input(Self) -&gt; Input[Char]</pre></div>
+<div class="member" id="api-utf8input-new"><pre class="sig">pub fn Utf8Input::new(BytesView) -&gt; Self</pre></div>
+</div>
+<div class="entry" id="api-validatesink">
+<h3><span class="kind">struct</span>ValidateSink</h3>
+<p>Zero-tree-allocation validator sink that counts nodes/tokens and records errors.</p>
+<pre class="sig">pub struct ValidateSink[K] {</pre>
+<ul class="variants"><li><code>mut node_count : Int32</code></li><li><code>mut token_count : Int32</code></li><li><code>errors : Array[(String, Int32, Int32)]</code></li><li><code>// private fields</code></li></ul>
+<div class="member" id="api-validatesink-as_sink"><pre class="sig">pub fn[K] ValidateSink::as_sink(Self[K]) -&gt; TreeSink[K]</pre></div>
+<div class="member" id="api-validatesink-is_valid"><pre class="sig">pub fn[K] ValidateSink::is_valid(Self[K]) -&gt; Bool</pre></div>
+<div class="member" id="api-validatesink-new"><pre class="sig">pub fn[K] ValidateSink::new() -&gt; Self[K]</pre></div>
+</div>
+<div class="entry" id="api-charinput">
+<h3><span class="kind">trait</span>CharInput</h3>
+
+<pre class="sig">pub(open) trait CharInput {</pre>
+<ul class="variants"><li><code>fn peek(Self) -&gt; Char?</code></li><li><code>fn peek_at(Self, Int32) -&gt; Char?</code></li><li><code>fn advance(Self) -&gt; Char?</code></li><li><code>fn pos(Self) -&gt; Int32</code></li><li><code>fn checkpoint(Self) -&gt; Int32</code></li><li><code>fn restore(Self, Int32) -&gt; Unit</code></li><li><code>fn commit(Self) -&gt; Unit</code></li><li><code>fn is_eof(Self) -&gt; Bool</code></li></ul>
+</div>
+<div class="entry" id="api-diagsink">
+<h3><span class="kind">trait</span>DiagSink</h3>
+
+<pre class="sig">pub(open) trait DiagSink {</pre>
+<ul class="variants"><li><code>fn emit(Self, Diagnostic) -&gt; Unit</code></li></ul>
 </div>
 </section>
 <section id="api-values"><h2 class="group">values</h2>
@@ -415,6 +709,8 @@ The comparison folds the two ASCII cases only; letters outside ASCII have
 case pairs that need a Unicode table, so they have to be listed.</p></div>
 <div class="entry" id="api-choice"><h3><span class="kind">fn</span>choice</h3><pre class="sig">pub fn[T] choice(Array[Parser[T]]) -&gt; Parser[T]</pre><p>Tries the parsers in order and produces the first value that one of them
 can parse.</p></div>
+<div class="entry" id="api-cpct_recover"><h3><span class="kind">fn</span>cpct_recover</h3><pre class="sig">pub fn cpct_recover(ArrayView[String], ArrayView[String], max_cost? : Int32) -&gt; Array[RepairSeq]</pre><p>Finds minimal-cost bounded single/two-token repair sequences matching the
+remaining token stream against <code>expected</code> tokens (<code>cost = inserts + deletes</code>).</p></div>
 <div class="entry" id="api-fail"><h3><span class="kind">fn</span>fail</h3><pre class="sig">pub fn[T] fail(String) -&gt; Parser[T]</pre><p>A parser that always refuses, saying why. Nothing is read, so a choice
 still tries its other branch.</p></div>
 <div class="entry" id="api-feeder"><h3><span class="kind">fn</span>feeder</h3><pre class="sig">pub fn[T] feeder(Parser[T], tab? : Int32) -&gt; Feeder[T]</pre><p>Starts a parser on text that has not arrived yet.</p><pre class="code">test {

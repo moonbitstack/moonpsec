@@ -11,6 +11,16 @@ import {
 // Errors
 
 // Types and methods
+pub(all) struct LexGenerator {
+}
+pub fn LexGenerator::new() -> Self
+pub impl @gen.Generator for LexGenerator
+
+pub(all) struct LrGenerator {
+}
+pub fn LrGenerator::new() -> Self
+pub impl @gen.Generator for LrGenerator
+
 pub(all) struct PegGenerator {
 }
 pub fn PegGenerator::new() -> Self

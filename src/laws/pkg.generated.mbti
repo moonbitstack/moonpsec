@@ -4,6 +4,12 @@ package "moonbitstack/moonpsec/laws"
 // Values
 pub fn law_choice_branch_valid(Int32, Int32) -> Bool
 
+pub fn law_cst_len_additive(Int32, Int32, Int32) -> Bool
+
+pub fn law_hopcroft_partition_bound(Int32, Int32) -> Bool
+
+pub fn law_input_commit_monotonic(Int32, Int32, Int32) -> Bool
+
 pub fn law_lookahead_zero_consume(Int32, Int32) -> Bool
 
 pub fn law_match_span_ordered(Int32, Int32, Int32) -> Bool
@@ -11,6 +17,8 @@ pub fn law_match_span_ordered(Int32, Int32, Int32) -> Bool
 pub fn law_memo_offset_nonneg(Int32) -> Bool
 
 pub fn law_rep_count_nonneg(Int32) -> Bool
+
+pub fn law_sppf_span_contained(Int32, Int32, Int32, Int32) -> Bool
 
 // Errors
 

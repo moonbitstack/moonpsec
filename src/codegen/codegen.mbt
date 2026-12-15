@@ -21,10 +21,10 @@ pub impl @gen.Generator for PegGenerator with fn name(_) {
 ///|
 fn is_nullable(expr : @peg.PegExpr, nullable : Map[String, Bool]) -> Bool {
   match expr {
+    Cut | Opt(_) | Star(_) | AndPred(_) | NotPred(_) => true
     Lit(s) => s.is_empty()
     Range(_, _) | Any | Custom(_) => false
-    Opt(_) | Star(_) | AndPred(_) | NotPred(_) => true
-    Plus(inner) => is_nullable(inner, nullable)
+    Atomic(inner) | Silent(inner) | Plus(inner) => is_nullable(inner, nullable)
     Seq(items) => {
       for item in items {
         if !is_nullable(item, nullable) {
@@ -52,9 +52,14 @@ fn collect_leading_refs(
   out : Array[String],
 ) -> Unit {
   match expr {
-    Lit(_) | Range(_, _) | Any | Custom(_) => ()
-    Star(inner) | Plus(inner) | Opt(inner) | AndPred(inner) | NotPred(inner) =>
-      collect_leading_refs(inner, nullable, out)
+    Lit(_) | Range(_, _) | Any | Custom(_) | Cut => ()
+    Star(inner)
+    | Plus(inner)
+    | Opt(inner)
+    | AndPred(inner)
+    | NotPred(inner)
+    | Atomic(inner)
+    | Silent(inner) => collect_leading_refs(inner, nullable, out)
     Seq(items) =>
       for item in items {
         collect_leading_refs(item, nullable, out)
@@ -194,6 +199,15 @@ fn render_peg_expr(expr : @peg.PegExpr) -> @quote.Code raise {
       @quote.expr("@peg.PegExpr::Custom($cname)")
       .set("cname", @quote.string(cname))
       .render()
+    Cut => @quote.expr("@peg.PegExpr::Cut").render()
+    Atomic(inner) =>
+      @quote.expr("@peg.PegExpr::Atomic($inner)")
+      .set("inner", render_peg_expr(inner))
+      .render()
+    Silent(inner) =>
+      @quote.expr("@peg.PegExpr::Silent($inner)")
+      .set("inner", render_peg_expr(inner))
+      .render()
   }
 }
 
@@ -203,6 +217,7 @@ pub impl @gen.Generator for PegGenerator with fn generate(self, decls) {
   let peg_schema = @attr.Spec::new("psec.peg")
     .optional("grammar", @attr.Str)
     .optional("start", @attr.Str)
+    .optional("left_rec", @attr.Str)
   let rule_schema = @attr.Spec::new("psec.rule")
     .required("name", @attr.Str)
     .required("expr", @attr.Str)
@@ -238,9 +253,12 @@ pub impl @gen.Generator for PegGenerator with fn generate(self, decls) {
     let dsl = buf.to_string()
     let g = match @peg.parse_grammar(dsl) {
       Ok(gram) => gram
-      Err(err) => fail("Refused: invalid #psec.peg grammar: " + err)
+      Err(err) => fail("Refused: invalid #psec.peg grammar: " + err.message)
     }
-    check_left_recursion(g)
+    let allow_lr = peg_args.str("left_rec").unwrap_or("false") == "true"
+    if !allow_lr {
+      check_left_recursion(g)
+    }
     let start_rule = match peg_args.str("start") {
       Some(s) => s
       None =>
@@ -286,7 +304,9 @@ pub impl @gen.Generator for PegGenerator with fn generate(self, decls) {
       #|
       #|///|
       #|/// Parse input using the compiled `#psec.peg` grammar.
-      #|pub fn $T::parse_peg(input : StringView) -> Result[@peg.PegMatch, String] {
+      #|pub fn $T::parse_peg(
+      #|  input : StringView,
+      #|) -> @psec.ParseOutput[@cst.SyntaxNode[String]] {
       #|  $T::peg_grammar().parse($start, input)
       #|}
       #|
@@ -295,7 +315,7 @@ pub impl @gen.Generator for PegGenerator with fn generate(self, decls) {
       #|pub fn $T::parse_peg_with(
       #|  input : StringView,
       #|  customs : Array[(String, &@peg.CustomRule)],
-      #|) -> Result[@peg.PegMatch, String] {
+      #|) -> @psec.ParseOutput[@cst.SyntaxNode[String]] {
       #|  let g = $T::peg_grammar()
       #|  for pair in customs {
       #|    let (name, rule) = pair

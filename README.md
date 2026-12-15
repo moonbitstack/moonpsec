@@ -301,11 +301,20 @@ Ready-made classes: `digit`, `hex_digit`, `oct_digit`, `letter`, `alpha_num`,
 `pure(value)` always produces a value; `fail(message)` always refuses with a
 message; `position` produces the place the parser has reached.
 
+## Five-paradigm frontend and horizontal protocols
+
+- **Horizontal waist (`moonpsec`)**: `Input[Sym]` (`Utf8Input`, `Utf16Input`, `TokenInput` with `commit()`), `TreeSink[K]` (`ValidateSink`, `AstSink`, `@cst.CstSink`), `DiagSink`, `CtxParser`, and `cpct_recover`.
+- **`lex`**: Thompson NFA → Subset DFA → Hopcroft minimization + byte-class compression (`DfaTable`) + `ModalLexer`.
+- **`peg`**: `^` (cut), `@(...)` (atomic), `_(...)` (silent), Warth left-recursion seed growing, and `ParseOutput[@cst.SyntaxNode[String]]`.
+- **`lr`**: Pager minimal `LR(1)` / `IELR(1)`, Tarjan-Yao row-displacement `CompressedTable`, and Menhir BFS conflict witnesses.
+- **`glr`**: Earley/RNGLR Shared Packed Parse Forest (`ParseForest`) with `Disambiguate` extraction.
+- **`cst` & `diag`**: Lossless Red-Green `SyntaxNode`, Wagner-Graham `IncrementalTree`, `AriadneRenderer`, `did_you_mean`, and `SarifRenderer`.
+
 ## PEG grammars and `#psec.peg` codegen
 
 `moonpsec/peg` parses pest-style PEG grammars at runtime (`parse_grammar`),
-supporting ordered choice (`|`), negative lookahead (`!`), and `CustomRule`
-hooks (`@name`).
+supporting ordered choice (`|`), negative lookahead (`!`), cut (`^`), Warth
+left recursion, and `CustomRule` hooks (`@name`).
 
 ```moonbit
 test {
@@ -313,9 +322,11 @@ test {
     #|ident = { !"end" ~ ('a'..'z' | '0'..'9' | '_')+ }
     #|pair  = { ident ~ "=" ~ '0'..'9'+ }
   let g = @peg.parse_grammar(dsl).unwrap()
-  let m = g.parse("pair", "cnt=42").unwrap()
-  assert_eq(m.text, "cnt=42")
-  assert_eq(m.children[0].text, "cnt")
+  let out = g.parse("pair", "cnt=42")
+  assert_true(out.is_ok())
+  let node = out.value.unwrap()
+  assert_eq(node.text(), "cnt=42")
+  assert_eq(node.children()[0].text(), "cnt")
 }
 ```
 
@@ -381,6 +392,13 @@ via `moonpsec/codegen`.
 
 ```
 moon run src/examples/03-peg
+```
+
+`src/examples/04-full-frontend` wires `lex` (Hopcroft DFA), `lr` (Pager LR(1)),
+`glr` (SPPF), `cst` (Red-Green CST), and `diag` (`AriadneRenderer` + `SarifRenderer`).
+
+```
+moon run src/examples/04-full-frontend
 ```
 
 ## License

@@ -82,17 +82,22 @@ test {
 }
 ```
 
-## PEG grammars and `#psec.peg` codegen
+## PEG, Lex, LR(1), GLR, CST, and Diagnostics
 
 Import `"moonbitstack/moonpsec/peg"` for runtime pest-style PEG grammars
-(`parse_grammar`, `Grammar::register_custom`, `Grammar::parse`), and
-`"moonbitstack/moonpsec/codegen"` for `PegGenerator` (`#psec.peg` / `#psec.rule`
-codegen with static left-recursion checks).
+(`parse_grammar`, `Grammar::register_custom`, `Grammar::parse`, `Grammar::validate`),
+`"moonbitstack/moonpsec/lex"` (`ModalLexer`), `"moonbitstack/moonpsec/lr"`
+(`compile_lr` Pager LR(1)), `"moonbitstack/moonpsec/glr"` (`CfgGrammar` SPPF),
+`"moonbitstack/moonpsec/cst"` (`CstSink`, `IncrementalTree`), `"moonbitstack/moonpsec/diag"`
+(`AriadneRenderer`, `SarifRenderer`), and `"moonbitstack/moonpsec/codegen"`
+(`PegGenerator`, `LexGenerator`, `LrGenerator`).
 
 ```moonbit
 test {
   let g = @peg.parse_grammar("pair = { ('a'..'z')+ ~ \"=\" ~ '0'..'9'+ }").unwrap()
-  assert_eq(g.parse("pair", "k=7").unwrap().text, "k=7")
+  let out = g.parse("pair", "k=7")
+  assert_true(out.is_ok())
+  assert_eq(out.value.unwrap().text(), "k=7")
 
   let src =
     #|#psec.peg(grammar="pair = { ('a'..'z')+ ~ \"=\" ~ '0'..'9'+ }", start="pair")

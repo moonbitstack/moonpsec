@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 ///|
-test "compile-time #psec.peg codegen emits AST constructors and parse_peg helpers" {
+test "compile-time #psec.peg codegen emits AST constructors and ParseOutput helpers" {
   let src =
     #|#psec.peg(grammar="ident = { !\"end\" ~ ('a'..'z' | '0'..'9' | '_')+ }\npair = { ident ~ \"=\" ~ (@hex | '0'..'9'+) }", start="pair")
     #|pub struct PairGrammar {}
@@ -11,7 +11,7 @@ test "compile-time #psec.peg codegen emits AST constructors and parse_peg helper
     code.contains("pub fn PairGrammar::peg_grammar() -> @peg.Grammar"),
   )
   assert_true(code.contains("pub fn PairGrammar::parse_peg("))
-  assert_true(code.contains("pub fn PairGrammar::parse_peg_with("))
+  assert_true(code.contains("@psec.ParseOutput[@cst.SyntaxNode[String]]"))
   assert_true(code.contains("@peg.PegExpr::Custom(\"hex\")"))
   assert_true(code.contains("@peg.PegExpr::NotPred("))
   assert_true(code.contains("g.add_rule("))
@@ -19,11 +19,11 @@ test "compile-time #psec.peg codegen emits AST constructors and parse_peg helper
 }
 
 ///|
-test "#psec.rule attributes compose into a valid grammar" {
+test "#psec.rule attributes compose into a valid grammar and left_rec opt-in works" {
   let src =
-    #|#psec.peg(start="expr")
+    #|#psec.peg(start="expr", left_rec="true")
     #|#psec.rule(name="num", expr="'0'..'9'+")
-    #|#psec.rule(name="expr", expr="num ~ (\"+\" ~ num)*")
+    #|#psec.rule(name="expr", expr="expr ~ \"+\" ~ num | num")
     #|pub struct CalcGrammar {}
   let code = @gen.render(@codegen.PegGenerator::new(), [("calc.mbt", src)])
   assert_true(code.contains("pub fn CalcGrammar::peg_grammar()"))
@@ -32,7 +32,7 @@ test "#psec.rule attributes compose into a valid grammar" {
 }
 
 ///|
-test "static left-recursion detector refuses direct and indirect cycles" {
+test "static left-recursion detector refuses direct and indirect cycles by default" {
   let direct =
     #|#psec.peg(grammar="a = { a ~ \"x\" | \"x\" }", start="a")
     #|pub struct BadDirect {}
@@ -55,12 +55,35 @@ test "static left-recursion detector refuses direct and indirect cycles" {
 }
 
 ///|
-test "malformed PEG grammar is refused at codegen time" {
-  let bad =
-    #|#psec.peg(grammar="broken = { ", start="broken")
-    #|pub struct BadSyntax {}
+test "compile-time #psec.lex generates Hopcroft-minimized DfaTable" {
+  let src =
+    #|#psec.lex
+    #|#psec.tok(kind="NUM", pattern="[0-9]+")
+    #|#psec.tok(kind="ID", pattern="[a-zA-Z_][a-zA-Z0-9_]*")
+    #|pub struct MyLexer {}
+  let code = @gen.render(@codegen.LexGenerator::new(), [("lex.mbt", src)])
+  assert_true(code.contains("pub fn MyLexer::dfa_table() -> @lex.DfaTable"))
+  assert_true(code.contains("num_states:"))
+  assert_true(code.contains("\"NUM\""))
+}
+
+///|
+test "compile-time #psec.lr generates Pager LR(1) table and refuses conflicts" {
+  let ok_src =
+    #|#psec.lr(start="S")
+    #|#psec.prod(lhs="S", rhs="S '+' 'n'")
+    #|#psec.prod(lhs="S", rhs="'n'")
+    #|pub struct GoodLr {}
+  let code = @gen.render(@codegen.LrGenerator::new(), [("good_lr.mbt", ok_src)])
+  assert_true(code.contains("pub fn GoodLr::lr_table() -> @lr.LrTable"))
+
+  let bad_src =
+    #|#psec.lr(start="E")
+    #|#psec.prod(lhs="E", rhs="E '+' E")
+    #|#psec.prod(lhs="E", rhs="'n'")
+    #|pub struct AmbigLr {}
   let res : Result[String, Error] = Ok(
-    @gen.render(@codegen.PegGenerator::new(), [("bad_syntax.mbt", bad)]),
+    @gen.render(@codegen.LrGenerator::new(), [("bad_lr.mbt", bad_src)]),
   ) catch {
     e => Err(e)
   }

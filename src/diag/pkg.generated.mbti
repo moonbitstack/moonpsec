@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "moonbitstack/moonpsec/diag"
+
+import {
+  "moonbitstack/moonpsec",
+}
+
+// Values
+pub fn damerau_levenshtein(StringView, StringView) -> Int32
+
+pub fn did_you_mean(StringView, ArrayView[String], max_dist? : Int32) -> String?
+
+// Errors
+
+// Types and methods
+pub struct AriadneRenderer {
+  sources : @moonpsec.SourceMap
+  color : Bool
+  rendered : Array[String]
+}
+pub fn AriadneRenderer::new(@moonpsec.SourceMap, color? : Bool) -> Self
+pub fn AriadneRenderer::output(Self) -> String
+pub fn AriadneRenderer::render_one(Self, @moonpsec.Diagnostic) -> String
+pub impl @moonpsec.DiagSink for AriadneRenderer
+
+pub struct SarifRenderer {
+  sources : @moonpsec.SourceMap
+  tool_name : String
+  // private fields
+}
+pub fn SarifRenderer::new(@moonpsec.SourceMap, tool_name? : String) -> Self
+pub fn SarifRenderer::to_json_string(Self) -> String
+pub impl @moonpsec.DiagSink for SarifRenderer
+
+// Type aliases
+
+// Traits
