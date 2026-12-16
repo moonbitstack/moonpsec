@@ -67,7 +67,7 @@ pub struct LrGrammar {
   productions : Array[Production]
   term_prec : Map[String, (Int32, Assoc)]
 }
-pub fn LrGrammar::add_rule(Self, String, Array[Symbol], prec? : Int32?, assoc? : Assoc?) -> Unit
+pub fn LrGrammar::add_rule(Self, String, Array[Symbol], prec? : Int32, assoc? : Assoc) -> Unit
 pub fn LrGrammar::new(String) -> Self
 pub fn LrGrammar::set_prec(Self, String, Int32, Assoc) -> Unit
 

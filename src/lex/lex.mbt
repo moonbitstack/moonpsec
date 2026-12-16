@@ -86,7 +86,7 @@ pub fn[K] LexRule::new(
   pattern : Regex,
   priority~ : Int32 = 0,
   skip~ : Bool = false,
-  push_mode~ : String? = None,
+  push_mode? : String,
   pop_mode~ : Bool = false,
 ) -> LexRule[K] {
   { kind, pattern, priority, skip, push_mode, pop_mode, }

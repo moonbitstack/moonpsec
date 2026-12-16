@@ -25,7 +25,7 @@ test "ModalLexer tokenizes with mode stack, skip, and priority" {
     @lex.LexRule::new("LET", @lex.Regex::lit("let"), priority=10),
     @lex.LexRule::new("ID", @lex.Regex::ident(), priority=1),
     @lex.LexRule::new("NUM", @lex.Regex::digits(), priority=1),
-    @lex.LexRule::new("STR_OPEN", @lex.Regex::lit("\""), push_mode=Some("str")),
+    @lex.LexRule::new("STR_OPEN", @lex.Regex::lit("\""), push_mode="str"),
   ])
   lexer.add_mode("str", [
     @lex.LexRule::new("STR_CLOSE", @lex.Regex::lit("\""), pop_mode=true),

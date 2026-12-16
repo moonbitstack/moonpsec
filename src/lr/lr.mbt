@@ -71,8 +71,8 @@ pub fn LrGrammar::add_rule(
   self : LrGrammar,
   lhs : String,
   rhs : Array[Symbol],
-  prec~ : Int32? = None,
-  assoc~ : Assoc? = None,
+  prec? : Int32,
+  assoc? : Assoc,
 ) -> Unit {
   self.productions.push({ lhs, rhs, prec, assoc, })
 }

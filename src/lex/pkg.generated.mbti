@@ -37,7 +37,7 @@ pub(all) struct LexRule[K] {
   push_mode : String?
   pop_mode : Bool
 }
-pub fn[K] LexRule::new(K, Regex, priority? : Int32, skip? : Bool, push_mode? : String?, pop_mode? : Bool) -> Self[K]
+pub fn[K] LexRule::new(K, Regex, priority? : Int32, skip? : Bool, push_mode? : String, pop_mode? : Bool) -> Self[K]
 
 pub struct ModalLexer[K] {
   // private fields
