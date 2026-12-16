@@ -75,6 +75,24 @@ pub fn Diagnostic::error(
 }
 
 ///|
+/// Creates an error diagnostic with `message` and auto-captured caller `SourceLoc`.
+#callsite(autofill(loc))
+pub fn Diagnostic::error_at(
+  message : String,
+  code~ : String = "E0001",
+  loc~ : SourceLoc,
+) -> Diagnostic {
+  {
+    severity: Error,
+    code,
+    message,
+    labels: [],
+    notes: ["callsite: \{loc}"],
+    suggestions: [],
+  }
+}
+
+///|
 /// Attaches a primary or secondary source label.
 pub fn Diagnostic::with_label(
   self : Diagnostic,

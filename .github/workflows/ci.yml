@@ -103,3 +103,37 @@ jobs:
           moon update
           moon test
           moon run bench --target native --release
+
+  bench-size:
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: install moonbit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: moon bench and wasm size gate
+        run: |
+          moon update
+          moon bench --target native
+          moon build --target wasm --release
+          moon build --target wasm-gc --release
+          python3 - <<'PY'
+          import pathlib, sys
+          for target in ("wasm", "wasm-gc"):
+              wasms = sorted(pathlib.Path(f"_build/{target}/release/build").rglob("*.wasm"))
+              assert wasms, f"no .wasm produced for {target}"
+              for w in wasms:
+                  sz = w.stat().st_size
+                  limit = 4194304 if "03-peg" in w.parts else 524288
+                  print(f"{target}: {w.name} = {sz} bytes (limit {limit})")
+                  if sz > limit:
+                      sys.exit(f"{target} artifact {w} exceeded {limit} bytes: {sz}")
+          PY

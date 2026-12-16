@@ -203,6 +203,7 @@
 <p>Derives <code>Eq</code>, <code>Debug</code>.</p>
 <div class="member" id="api-diagnostic-equal"><pre class="sig">pub fn Diagnostic::equal(Self, Self) -&gt; Bool</pre></div>
 <div class="member" id="api-diagnostic-error"><pre class="sig">pub fn Diagnostic::error(String, code? : String) -&gt; Self</pre><p>Creates an error diagnostic with <code>message</code>.</p></div>
+<div class="member" id="api-diagnostic-error_at"><pre class="sig">pub fn Diagnostic::error_at(String, code? : String, loc~ : SourceLoc) -&gt; Self</pre><p>Creates an error diagnostic with <code>message</code> and auto-captured caller <code>SourceLoc</code>.</p></div>
 <div class="member" id="api-diagnostic-not_equal"><pre class="sig">pub fn Diagnostic::not_equal(Self, Self) -&gt; Bool</pre></div>
 <div class="member" id="api-diagnostic-to_repr"><pre class="sig">pub fn Diagnostic::to_repr(Self) -&gt; @debug.Repr</pre></div>
 <div class="member" id="api-diagnostic-with_label"><pre class="sig">pub fn Diagnostic::with_label(Self, Span, String, primary? : Bool) -&gt; Self</pre><p>Attaches a primary or secondary source label.</p></div>

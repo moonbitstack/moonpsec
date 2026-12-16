@@ -150,6 +150,8 @@ pub(all) struct Diagnostic {
 }
 pub fn Diagnostic::equal(Self, Self) -> Bool
 pub fn Diagnostic::error(String, code? : String) -> Self
+#callsite(autofill(loc))
+pub fn Diagnostic::error_at(String, code? : String, loc~ : SourceLoc) -> Self
 pub fn Diagnostic::not_equal(Self, Self) -> Bool
 pub fn Diagnostic::to_repr(Self) -> @debug.Repr
 pub fn Diagnostic::with_label(Self, Span, String, primary? : Bool) -> Self

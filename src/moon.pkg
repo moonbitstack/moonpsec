@@ -11,3 +11,7 @@
 // There is no separate lexer: a grammar reads characters, and `take_while`
 // and `label` are enough to make a token layer out of them when a grammar
 // wants one.
+
+import {
+  "moonbitlang/core/bench",
+} for "test"
