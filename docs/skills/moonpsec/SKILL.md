@@ -14,7 +14,7 @@ that place.
 ```moonbit
 // moon.mod
 import {
-  "moonbitstack/moonpsec@0.1.0",
+  "moonbitstack/moonpsec@0.3.1",
 }
 ```
 
