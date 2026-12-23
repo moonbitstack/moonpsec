@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitstack/moonpsec/lex"
 
 import {
@@ -39,9 +39,7 @@ pub(all) struct LexRule[K] {
 }
 pub fn[K] LexRule::new(K, Regex, priority? : Int32, skip? : Bool, push_mode? : String, pop_mode? : Bool) -> Self[K]
 
-pub struct ModalLexer[K] {
-  // private fields
-}
+type ModalLexer[K]
 pub fn[K] ModalLexer::add_mode(Self[K], String, Array[LexRule[K]]) -> Unit
 pub fn[K] ModalLexer::new(default_mode? : String) -> Self[K]
 pub fn[K] ModalLexer::tokenize(Self[K], String, file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[Array[Token[K]]]

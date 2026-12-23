@@ -162,10 +162,9 @@
 <div class="member" id="api-astsink-new"><pre class="sig">pub fn[K, Out] AstSink::new(on_token~ : (K, String) -&gt; Out, on_node~ : (K, Array[Out]) -&gt; Out) -&gt; Self[K, Out]</pre></div>
 </div>
 <div class="entry" id="api-ctxparser">
-<h3><span class="kind">struct</span>CtxParser</h3>
+<h3><span class="kind">type</span>CtxParser</h3>
 <p>Backtrackable context-sensitive parser <code>(State, Ctx) -&gt; (Reply[T], Ctx)</code>.</p>
-<pre class="sig">pub struct CtxParser[Ctx, T] {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type CtxParser[Ctx, T]</pre>
 <div class="member" id="api-ctxparser-and_then"><pre class="sig">pub fn[Ctx, T, U] CtxParser::and_then(Self[Ctx, T], (T) -&gt; Self[Ctx, U]) -&gt; Self[Ctx, U]</pre></div>
 <div class="member" id="api-ctxparser-attempt"><pre class="sig">pub fn[Ctx, T] CtxParser::attempt(Self[Ctx, T]) -&gt; Self[Ctx, T]</pre></div>
 <div class="member" id="api-ctxparser-get_ctx"><pre class="sig">pub fn[Ctx] CtxParser::get_ctx() -&gt; Self[Ctx, Ctx]</pre></div>
@@ -211,10 +210,9 @@
 <div class="member" id="api-diagnostic-with_suggestion"><pre class="sig">pub fn Diagnostic::with_suggestion(Self, Span, String, String) -&gt; Self</pre><p>Attaches a fix suggestion.</p></div>
 </div>
 <div class="entry" id="api-dynamicoptable">
-<h3><span class="kind">struct</span>DynamicOpTable</h3>
+<h3><span class="kind">type</span>DynamicOpTable</h3>
 <p>Runtime-extensible operator precedence table (Haskell/Lean/Coq style).</p>
-<pre class="sig">pub struct DynamicOpTable[T] {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type DynamicOpTable[T]</pre>
 <div class="member" id="api-dynamicoptable-build"><pre class="sig">pub fn[T] DynamicOpTable::build(Self[T], Parser[T]) -&gt; Parser[T]</pre></div>
 <div class="member" id="api-dynamicoptable-new"><pre class="sig">pub fn[T] DynamicOpTable::new() -&gt; Self[T]</pre></div>
 <div class="member" id="api-dynamicoptable-register"><pre class="sig">pub fn[T] DynamicOpTable::register(Self[T], Int32, Operator[T]) -&gt; Unit</pre></div>
@@ -263,21 +261,19 @@ did not read.</p></div>
 <div class="member" id="api-fileid-to_repr"><pre class="sig">pub fn FileId::to_repr(Self) -&gt; @debug.Repr</pre></div>
 </div>
 <div class="entry" id="api-indentlayout">
-<h3><span class="kind">struct</span>IndentLayout</h3>
+<h3><span class="kind">type</span>IndentLayout</h3>
 <p>Python/Haskell/YAML offside indentation stack.</p>
-<pre class="sig">pub struct IndentLayout {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type IndentLayout</pre>
 <div class="member" id="api-indentlayout-current"><pre class="sig">pub fn IndentLayout::current(Self) -&gt; Int32</pre></div>
 <div class="member" id="api-indentlayout-new"><pre class="sig">pub fn IndentLayout::new(base? : Int32) -&gt; Self</pre></div>
 <div class="member" id="api-indentlayout-pop_to"><pre class="sig">pub fn IndentLayout::pop_to(Self, Int32) -&gt; (Self, Int32)?</pre></div>
 <div class="member" id="api-indentlayout-push"><pre class="sig">pub fn IndentLayout::push(Self, Int32) -&gt; Self?</pre></div>
 </div>
 <div class="entry" id="api-input">
-<h3><span class="kind">struct</span>Input</h3>
+<h3><span class="kind">type</span>Input</h3>
 <p>Generic horizontal input protocol shared across lexers, combinators, PEG,
 LR, and GLR engines over arbitrary symbol types (<code>Char</code>, <code>Byte</code>, <code>Token</code>).</p>
-<pre class="sig">pub struct Input[Sym] {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type Input[Sym]</pre>
 <div class="member" id="api-input-advance"><pre class="sig">pub fn[Sym] Input::advance(Self[Sym]) -&gt; Sym?</pre></div>
 <div class="member" id="api-input-checkpoint"><pre class="sig">pub fn[Sym] Input::checkpoint(Self[Sym]) -&gt; Int32</pre></div>
 <div class="member" id="api-input-commit"><pre class="sig">pub fn[Sym] Input::commit(Self[Sym]) -&gt; Unit</pre></div>
@@ -542,10 +538,9 @@ offsets for O(log L) <code>(line, column)</code> lookup.</p>
 <div class="member" id="api-sourcefile-new"><pre class="sig">pub fn SourceFile::new(FileId, String, String) -&gt; Self</pre><p>Registers a file with precomputed line starts.</p></div>
 </div>
 <div class="entry" id="api-sourcemap">
-<h3><span class="kind">struct</span>SourceMap</h3>
+<h3><span class="kind">type</span>SourceMap</h3>
 <p>Multi-file registry for diagnostics and source snippets.</p>
-<pre class="sig">pub struct SourceMap {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type SourceMap</pre>
 <div class="member" id="api-sourcemap-add"><pre class="sig">pub fn SourceMap::add(Self, String, String) -&gt; FileId</pre><p>Adds a source file and returns its <code>FileId</code>.</p></div>
 <div class="member" id="api-sourcemap-get"><pre class="sig">pub fn SourceMap::get(Self, FileId) -&gt; SourceFile?</pre><p>Looks up a registered <code>SourceFile</code> by <code>FileId</code>.</p></div>
 <div class="member" id="api-sourcemap-new"><pre class="sig">pub fn SourceMap::new() -&gt; Self</pre><p>Creates an empty <code>SourceMap</code>.</p></div>
@@ -592,20 +587,18 @@ backtracking a matter of holding on to an older state.</p>
 <div class="member" id="api-suggestion-to_repr"><pre class="sig">pub fn Suggestion::to_repr(Self) -&gt; @debug.Repr</pre></div>
 </div>
 <div class="entry" id="api-tokeninput">
-<h3><span class="kind">struct</span>TokenInput</h3>
+<h3><span class="kind">type</span>TokenInput</h3>
 <p>Zero-copy cursor over a pre-tokenized <code>ArrayView[Tok]</code>.</p>
-<pre class="sig">pub struct TokenInput[Tok] {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type TokenInput[Tok]</pre>
 <div class="member" id="api-tokeninput-as_input"><pre class="sig">pub fn[Tok] TokenInput::as_input(Self[Tok]) -&gt; Input[Tok]</pre></div>
 <div class="member" id="api-tokeninput-new"><pre class="sig">pub fn[Tok] TokenInput::new(ArrayView[Tok]) -&gt; Self[Tok]</pre></div>
 </div>
 <div class="entry" id="api-treesink">
-<h3><span class="kind">struct</span>TreeSink</h3>
+<h3><span class="kind">type</span>TreeSink</h3>
 <p>Horizontal syntax-event sink protocol allowing the same grammar to drive
 lossless CST construction, direct AST building, or zero-allocation
 validation without duplicating parser logic.</p>
-<pre class="sig">pub struct TreeSink[K] {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type TreeSink[K]</pre>
 <div class="member" id="api-treesink-error"><pre class="sig">pub fn[K] TreeSink::error(Self[K], String, Int32, Int32) -&gt; Unit</pre></div>
 <div class="member" id="api-treesink-finish_node"><pre class="sig">pub fn[K] TreeSink::finish_node(Self[K]) -&gt; Unit</pre></div>
 <div class="member" id="api-treesink-new"><pre class="sig">pub fn[K] TreeSink::new(start_node~ : (K) -&gt; Unit, token~ : (K, String) -&gt; Unit, finish_node~ : () -&gt; Unit, error~ : (String, Int32, Int32) -&gt; Unit) -&gt; Self[K]</pre></div>
@@ -613,10 +606,9 @@ validation without duplicating parser logic.</p>
 <div class="member" id="api-treesink-token"><pre class="sig">pub fn[K] TreeSink::token(Self[K], K, String) -&gt; Unit</pre></div>
 </div>
 <div class="entry" id="api-typescope">
-<h3><span class="kind">struct</span>TypeScope</h3>
+<h3><span class="kind">type</span>TypeScope</h3>
 <p>Persistent/lexical <code>TypeScope</code> for C/C++ <code>typedef</code> vs identifier disambiguation.</p>
-<pre class="sig">pub struct TypeScope {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type TypeScope</pre>
 <div class="member" id="api-typescope-define_type"><pre class="sig">pub fn TypeScope::define_type(Self, String) -&gt; Self</pre></div>
 <div class="member" id="api-typescope-is_type"><pre class="sig">pub fn TypeScope::is_type(Self, String) -&gt; Bool</pre></div>
 <div class="member" id="api-typescope-new"><pre class="sig">pub fn TypeScope::new() -&gt; Self</pre></div>
@@ -624,18 +616,16 @@ validation without duplicating parser logic.</p>
 <div class="member" id="api-typescope-push_scope"><pre class="sig">pub fn TypeScope::push_scope(Self) -&gt; Self</pre></div>
 </div>
 <div class="entry" id="api-utf16input">
-<h3><span class="kind">struct</span>Utf16Input</h3>
+<h3><span class="kind">type</span>Utf16Input</h3>
 <p>Zero-copy UTF-16 <code>StringView</code> cursor (surrogate-pair aware) with <code>commit()</code>.</p>
-<pre class="sig">pub struct Utf16Input {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type Utf16Input</pre>
 <div class="member" id="api-utf16input-as_input"><pre class="sig">pub fn Utf16Input::as_input(Self) -&gt; Input[Char]</pre></div>
 <div class="member" id="api-utf16input-new"><pre class="sig">pub fn Utf16Input::new(StringView) -&gt; Self</pre></div>
 </div>
 <div class="entry" id="api-utf8input">
-<h3><span class="kind">struct</span>Utf8Input</h3>
+<h3><span class="kind">type</span>Utf8Input</h3>
 <p>Zero-copy UTF-8 <code>BytesView</code> cursor with Angstrom-style <code>commit()</code>.</p>
-<pre class="sig">pub struct Utf8Input {</pre>
-<ul class="variants"><li><code>// private fields</code></li></ul>
+<pre class="sig">type Utf8Input</pre>
 <div class="member" id="api-utf8input-as_input"><pre class="sig">pub fn Utf8Input::as_input(Self) -&gt; Input[Char]</pre></div>
 <div class="member" id="api-utf8input-new"><pre class="sig">pub fn Utf8Input::new(BytesView) -&gt; Self</pre></div>
 </div>

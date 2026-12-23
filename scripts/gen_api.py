@@ -24,7 +24,7 @@ NOTE = (
     "with. They are built by the library; a grammar only holds parsers."
 )
 
-DECL = re.compile(r"^pub(?:\((?:\w+)\))?\s+(fn(?:\[[^\]]*\])?|let|struct|enum|suberror|type|typealias)\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)")
+DECL = re.compile(r"^(?:pub(?:\((?:\w+)\))?\s+)?(fn(?:\[[^\]]*\])?|let|struct|enum|suberror|type|typealias)\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)")
 TYPE_KINDS = ("struct", "enum", "suberror", "trait", "type")
 
 
@@ -97,6 +97,17 @@ def items_of():
             if not line.rstrip().endswith("{"):
                 items.append(block)
                 block = None
+            continue
+        m = re.match(r"type\s+(\w+)", line)
+        if m:
+            items.append({
+                "kind": "type",
+                "name": m.group(1),
+                "sig": line,
+                "variants": [],
+                "derives": derives,
+            })
+            derives = []
             continue
         m = re.match(r"pub\s+type(?:alias)?\s+(\w+)", line)
         if m:

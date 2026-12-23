@@ -5,11 +5,11 @@
 /// Horizontal syntax-event sink protocol allowing the same grammar to drive
 /// lossless CST construction, direct AST building, or zero-allocation
 /// validation without duplicating parser logic.
-pub struct TreeSink[K] {
-  priv start_node_fn : (K) -> Unit
-  priv token_fn : (K, String) -> Unit
-  priv finish_node_fn : () -> Unit
-  priv error_fn : (String, Int32, Int32) -> Unit
+struct TreeSink[K] {
+  start_node_fn : (K) -> Unit
+  token_fn : (K, String) -> Unit
+  finish_node_fn : () -> Unit
+  error_fn : (String, Int32, Int32) -> Unit
 }
 
 ///|

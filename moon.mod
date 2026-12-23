@@ -1,6 +1,6 @@
 name = "moonbitstack/moonpsec"
 
-version = "0.3.1"
+version = "0.4.0"
 
 readme = "README.md"
 
@@ -31,7 +31,9 @@ keywords = [
   "bnf",
   "ebnf",
   "json",
-  "moonbit",
+  "nom",
+  "chumsky",
+  "winnow",
 ]
 
 description = "Parser combinators for MoonBit: small parsers assembled into a grammar, with line and column errors, merged expected sets, explicit backtracking, operator tables and incremental input."
@@ -39,6 +41,6 @@ description = "Parser combinators for MoonBit: small parsers assembled into a gr
 source = "src"
 
 import {
-  "moonbitstack/moonast@0.3.3",
-  "moonbitstack/moonucd@0.2.2",
+  "moonbitstack/moonast@0.4.0",
+  "moonbitstack/moonucd@0.3.0",
 }

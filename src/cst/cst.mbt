@@ -140,10 +140,10 @@ pub fn[K] SyntaxNode::children(self : SyntaxNode[K]) -> Array[SyntaxNode[K]] {
 
 ///|
 /// `@psec.TreeSink[K]` implementation building a lossless `SyntaxNode[K]`.
-pub struct CstSink[K] {
-  priv stack : Array[(K, Array[GreenElement[K]])]
-  priv errors : Array[(String, Int32, Int32)]
-  priv mut root : GreenNode[K]?
+struct CstSink[K] {
+  stack : Array[(K, Array[GreenElement[K]])]
+  errors : Array[(String, Int32, Int32)]
+  mut root : GreenNode[K]?
 }
 
 ///|

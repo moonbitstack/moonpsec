@@ -3,8 +3,8 @@
 
 ///|
 /// Backtrackable context-sensitive parser `(State, Ctx) -> (Reply[T], Ctx)`.
-pub struct CtxParser[Ctx, T] {
-  priv run : (State, Ctx) -> (Reply[T], Ctx)
+struct CtxParser[Ctx, T] {
+  run : (State, Ctx) -> (Reply[T], Ctx)
 }
 
 ///|
@@ -129,8 +129,8 @@ pub fn[Ctx, T] CtxParser::run(
 
 ///|
 /// Persistent/lexical `TypeScope` for C/C++ `typedef` vs identifier disambiguation.
-pub struct TypeScope {
-  priv scopes : Array[Array[String]]
+struct TypeScope {
+  scopes : Array[Array[String]]
 }
 
 ///|
@@ -178,8 +178,8 @@ pub fn TypeScope::is_type(self : TypeScope, name : String) -> Bool {
 
 ///|
 /// Python/Haskell/YAML offside indentation stack.
-pub struct IndentLayout {
-  priv stack : Array[Int32]
+struct IndentLayout {
+  stack : Array[Int32]
 }
 
 ///|
@@ -223,8 +223,8 @@ pub fn IndentLayout::pop_to(
 
 ///|
 /// Runtime-extensible operator precedence table (Haskell/Lean/Coq style).
-pub struct DynamicOpTable[T] {
-  priv levels : Array[(Int32, Array[Operator[T]])]
+struct DynamicOpTable[T] {
+  levels : Array[(Int32, Array[Operator[T]])]
 }
 
 ///|

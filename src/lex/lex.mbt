@@ -474,9 +474,9 @@ pub fn DfaTable::match_longest(
 ///|
 /// Modal DFA lexer supporting mode stacks, `skip` rules, longest-match, and
 /// rule priority tie-breaking.
-pub struct ModalLexer[K] {
-  priv modes : Map[String, (Array[LexRule[K]], DfaTable)]
-  priv default_mode : String
+struct ModalLexer[K] {
+  modes : Map[String, (Array[LexRule[K]], DfaTable)]
+  default_mode : String
 }
 
 ///|

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "moonbitstack/moonpsec"
 
 import {
@@ -108,9 +108,7 @@ pub fn[K, Out] AstSink::as_sink(Self[K, Out]) -> TreeSink[K]
 pub fn[K, Out] AstSink::finish(Self[K, Out]) -> Out?
 pub fn[K, Out] AstSink::new(on_token~ : (K, String) -> Out, on_node~ : (K, Array[Out]) -> Out) -> Self[K, Out]
 
-pub struct CtxParser[Ctx, T] {
-  // private fields
-}
+type CtxParser[Ctx, T]
 pub fn[Ctx, T, U] CtxParser::and_then(Self[Ctx, T], (T) -> Self[Ctx, U]) -> Self[Ctx, U]
 pub fn[Ctx, T] CtxParser::attempt(Self[Ctx, T]) -> Self[Ctx, T]
 pub fn[Ctx] CtxParser::get_ctx() -> Self[Ctx, Ctx]
@@ -158,9 +156,7 @@ pub fn Diagnostic::with_label(Self, Span, String, primary? : Bool) -> Self
 pub fn Diagnostic::with_note(Self, String) -> Self
 pub fn Diagnostic::with_suggestion(Self, Span, String, String) -> Self
 
-pub struct DynamicOpTable[T] {
-  // private fields
-}
+type DynamicOpTable[T]
 pub fn[T] DynamicOpTable::build(Self[T], Parser[T]) -> Parser[T]
 pub fn[T] DynamicOpTable::new() -> Self[T]
 pub fn[T] DynamicOpTable::register(Self[T], Int32, Operator[T]) -> Unit
@@ -196,17 +192,13 @@ pub fn FileId::hash_combine(Self, Hasher) -> Unit
 pub fn FileId::not_equal(Self, Self) -> Bool
 pub fn FileId::to_repr(Self) -> @debug.Repr
 
-pub struct IndentLayout {
-  // private fields
-}
+type IndentLayout
 pub fn IndentLayout::current(Self) -> Int32
 pub fn IndentLayout::new(base? : Int32) -> Self
 pub fn IndentLayout::pop_to(Self, Int32) -> (Self, Int32)?
 pub fn IndentLayout::push(Self, Int32) -> Self?
 
-pub struct Input[Sym] {
-  // private fields
-}
+type Input[Sym]
 pub fn[Sym] Input::advance(Self[Sym]) -> Sym?
 pub fn[Sym] Input::checkpoint(Self[Sym]) -> Int32
 pub fn[Sym] Input::commit(Self[Sym]) -> Unit
@@ -350,9 +342,7 @@ pub fn SourceFile::line_count(Self) -> Int32
 pub fn SourceFile::line_text(Self, Int32) -> String
 pub fn SourceFile::new(FileId, String, String) -> Self
 
-pub struct SourceMap {
-  // private fields
-}
+type SourceMap
 pub fn SourceMap::add(Self, String, String) -> FileId
 pub fn SourceMap::get(Self, FileId) -> SourceFile?
 pub fn SourceMap::new() -> Self
@@ -394,40 +384,30 @@ pub fn Suggestion::equal(Self, Self) -> Bool
 pub fn Suggestion::not_equal(Self, Self) -> Bool
 pub fn Suggestion::to_repr(Self) -> @debug.Repr
 
-pub struct TokenInput[Tok] {
-  // private fields
-}
+type TokenInput[Tok]
 pub fn[Tok] TokenInput::as_input(Self[Tok]) -> Input[Tok]
 pub fn[Tok] TokenInput::new(ArrayView[Tok]) -> Self[Tok]
 
-pub struct TreeSink[K] {
-  // private fields
-}
+type TreeSink[K]
 pub fn[K] TreeSink::error(Self[K], String, Int32, Int32) -> Unit
 pub fn[K] TreeSink::finish_node(Self[K]) -> Unit
 pub fn[K] TreeSink::new(start_node~ : (K) -> Unit, token~ : (K, String) -> Unit, finish_node~ : () -> Unit, error~ : (String, Int32, Int32) -> Unit) -> Self[K]
 pub fn[K] TreeSink::start_node(Self[K], K) -> Unit
 pub fn[K] TreeSink::token(Self[K], K, String) -> Unit
 
-pub struct TypeScope {
-  // private fields
-}
+type TypeScope
 pub fn TypeScope::define_type(Self, String) -> Self
 pub fn TypeScope::is_type(Self, String) -> Bool
 pub fn TypeScope::new() -> Self
 pub fn TypeScope::pop_scope(Self) -> Self
 pub fn TypeScope::push_scope(Self) -> Self
 
-pub struct Utf16Input {
-  // private fields
-}
+type Utf16Input
 pub fn Utf16Input::as_input(Self) -> Input[Char]
 pub fn Utf16Input::new(StringView) -> Self
 pub impl CharInput for Utf16Input
 
-pub struct Utf8Input {
-  // private fields
-}
+type Utf8Input
 pub fn Utf8Input::as_input(Self) -> Input[Char]
 pub fn Utf8Input::new(BytesView) -> Self
 pub impl CharInput for Utf8Input

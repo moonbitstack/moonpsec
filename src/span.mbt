@@ -152,8 +152,8 @@ pub fn SourceFile::line_text(
 
 ///|
 /// Multi-file registry for diagnostics and source snippets.
-pub struct SourceMap {
-  priv files : Array[SourceFile]
+struct SourceMap {
+  files : Array[SourceFile]
 }
 
 ///|

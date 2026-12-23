@@ -17,15 +17,15 @@ pub(open) trait CharInput {
 ///|
 /// Generic horizontal input protocol shared across lexers, combinators, PEG,
 /// LR, and GLR engines over arbitrary symbol types (`Char`, `Byte`, `Token`).
-pub struct Input[Sym] {
-  priv peek_fn : () -> Sym?
-  priv peek_at_fn : (Int32) -> Sym?
-  priv advance_fn : () -> Sym?
-  priv pos_fn : () -> Int32
-  priv checkpoint_fn : () -> Int32
-  priv restore_fn : (Int32) -> Unit
-  priv commit_fn : () -> Unit
-  priv is_eof_fn : () -> Bool
+struct Input[Sym] {
+  peek_fn : () -> Sym?
+  peek_at_fn : (Int32) -> Sym?
+  advance_fn : () -> Sym?
+  pos_fn : () -> Int32
+  checkpoint_fn : () -> Int32
+  restore_fn : (Int32) -> Unit
+  commit_fn : () -> Unit
+  is_eof_fn : () -> Bool
 }
 
 ///|
@@ -94,10 +94,10 @@ pub fn[Sym] Input::is_eof(self : Input[Sym]) -> Bool {
 
 ///|
 /// Zero-copy UTF-8 `BytesView` cursor with Angstrom-style `commit()`.
-pub struct Utf8Input {
-  priv bytes : BytesView
-  priv mut offset : Int32
-  priv mut committed : Int32
+struct Utf8Input {
+  bytes : BytesView
+  mut offset : Int32
+  mut committed : Int32
 }
 
 ///|
@@ -219,10 +219,10 @@ pub fn Utf8Input::as_input(self : Utf8Input) -> Input[Char] {
 
 ///|
 /// Zero-copy UTF-16 `StringView` cursor (surrogate-pair aware) with `commit()`.
-pub struct Utf16Input {
-  priv text : StringView
-  priv mut offset : Int32
-  priv mut committed : Int32
+struct Utf16Input {
+  text : StringView
+  mut offset : Int32
+  mut committed : Int32
 }
 
 ///|
@@ -306,10 +306,10 @@ pub fn Utf16Input::as_input(self : Utf16Input) -> Input[Char] {
 
 ///|
 /// Zero-copy cursor over a pre-tokenized `ArrayView[Tok]`.
-pub struct TokenInput[Tok] {
-  priv tokens : ArrayView[Tok]
-  priv mut index : Int32
-  priv mut committed : Int32
+struct TokenInput[Tok] {
+  tokens : ArrayView[Tok]
+  mut index : Int32
+  mut committed : Int32
 }
 
 ///|
