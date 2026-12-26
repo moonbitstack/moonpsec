@@ -21,7 +21,7 @@ test {
 ```moonbit
 // moon.mod
 import {
-  "moonbitstack/moonpsec@0.3.1",
+  "moonbitstack/moonpsec@0.5.0",
 }
 ```
 
@@ -303,12 +303,47 @@ message; `position` produces the place the parser has reached.
 
 ## Five-paradigm frontend and horizontal protocols
 
-- **Horizontal waist (`moonpsec`)**: `Input[Sym]` (`Utf8Input`, `Utf16Input`, `TokenInput` with `commit()`), `TreeSink[K]` (`ValidateSink`, `AstSink`, `@cst.CstSink`), `DiagSink`, `CtxParser`, and `cpct_recover`.
-- **`lex`**: Thompson NFA → Subset DFA → Hopcroft minimization + byte-class compression (`DfaTable`) + `ModalLexer`.
-- **`peg`**: `^` (cut), `@(...)` (atomic), `_(...)` (silent), Warth left-recursion seed growing, and `ParseOutput[@cst.SyntaxNode[String]]`.
-- **`lr`**: Pager minimal `LR(1)` / `IELR(1)`, Tarjan-Yao row-displacement `CompressedTable`, and Menhir BFS conflict witnesses.
-- **`glr`**: Earley/RNGLR Shared Packed Parse Forest (`ParseForest`) with `Disambiguate` extraction.
-- **`cst` & `diag`**: Lossless Red-Green `SyntaxNode`, Wagner-Graham `IncrementalTree`, `AriadneRenderer`, `did_you_mean`, and `SarifRenderer`.
+- **Horizontal waist (`moonpsec`)**: `InputStream` / `CharInput` / `Input[Sym]` (`Utf8Input`, `Utf16Input`, `TokenInput`, bounded sliding-window `PagedInput` with prefix-dropping `commit()`), `CustomParser` (`Parser::custom`), `@moonknob`-merged `ParseConfig` (`run_with`/`parse_with` raising `ParseError::Exceeded`), `TreeSink[K]` (`ValidateSink`, `AstSink`, `@cst.CstSink`), `DiagSink`, `CtxParser`, multi-error `run_recovering` (`nested_delimiters`, `skip_then_retry_until`, `cpct_recover`), and `predict_expected` / `TokenMask`.
+- **`lex`**: Thompson NFA → Subset DFA → Hopcroft minimization + byte-class compression (`DfaTable`), `NotRange`, `@moonucd` `UnicodeCat` (`\p{L}`, `\p{Nd}`), Flex right-context `Trailing(r1, r2)`, zero-copy `TokenView[K]`, and `ModalLexer`.
+- **`peg`**: Integer `(rule_id, offset)` Packrat memo table with `^` (cut) prefix eviction, `@(...)` (atomic), `_(...)` (silent), Warth left-recursion seed growing, `@moonknob` `fuel`/`max_depth` limits (`parse_with`), and `ParseOutput[@cst.SyntaxNode[String]]`.
+- **`lr`**: Pager minimal `LR(1)` / `IELR(1)`, Tarjan-Yao row-displacement `CompressedTable`, Menhir dual derivation-tree conflict diagnostics (`conflict_diagnostics`), automatic CPCT+ minimum-cost error repair in `parse_into`, and LR `predict_expected` / `token_mask`.
+- **`glr`**: Right-nulled-safe table-driven `RNGLR` with Tomita GSS merging (`parse_rnglr`) and Earley SPPF (`parse_forest`), open `ForestFilter` (`PriorityFilter`, `FnFilter`, `prune`, `to_cst_with`), and cycle-safe bounded `derivations`.
+- **`cst` & `diag`**: Structural hash-consing `NodeCache[K]`, lossless Red-Green `SyntaxNode` (`parent`, `siblings`, `ancestors`, `token_at_offset`, `covering_element`, `node[i]`), true Wagner-Graham `apply_edit_span`, `tree-sitter`-style `CstQuery[K]` (`matches`, `captures_in_range`), Wadler-Lindig `Doc` / `pretty` / `FormatTrivia`, `AriadneRenderer`, `did_you_mean`, and `SarifRenderer`.
+
+## Limits, CST queries, and Wadler-Lindig formatting
+
+```moonbit
+test {
+  let nested : @moonpsec.Parser[Unit] = @moonpsec.recursive(fn(self) {
+    @moonpsec.between(@moonpsec.char('('), @moonpsec.char(')'), self).or(
+      @moonpsec.pure(()),
+    )
+  })
+  let deep = "(".repeat(1000) + ")".repeat(1000)
+  let hit : Result[Unit, @moonpsec.ParseError] = Ok(
+    @moonpsec.run_with(nested, deep, max_depth=64),
+  ) catch {
+    e => Err(e)
+  }
+  assert_true(hit is Err(@moonpsec.ParseError::Exceeded(..)))
+
+  let doc = @cst.Doc::group(
+    @cst.Doc::text("f(")
+    .concat(
+      @cst.Doc::nest(
+        2,
+        @cst.Doc::softline()
+        .concat(@cst.Doc::text("a,"))
+        .concat(@cst.Doc::line())
+        .concat(@cst.Doc::text("b")),
+      ).concat(@cst.Doc::softline()),
+    )
+    .concat(@cst.Doc::text(")")),
+  )
+  assert_eq(@cst.pretty(doc, width=40), "f(a, b)")
+  assert_eq(@cst.pretty(doc, width=5), "f(\n  a,\n  b\n)")
+}
+```
 
 ## PEG grammars and `#psec.peg` codegen
 

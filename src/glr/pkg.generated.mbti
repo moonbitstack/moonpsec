@@ -20,6 +20,8 @@ pub fn CfgGrammar::add_rule(Self, String, Array[CfgSym], priority? : Int32) -> U
 pub fn CfgGrammar::new(String) -> Self
 pub fn CfgGrammar::parse(Self, ArrayView[(String, String)], strategy? : Disambiguate, file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[@cst.SyntaxNode[String]]
 pub fn CfgGrammar::parse_forest(Self, ArrayView[(String, String)], file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[ParseForest]
+pub fn CfgGrammar::parse_rnglr(Self, ArrayView[(String, String)], file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[ParseForest]
+pub fn CfgGrammar::parse_rnglr_with_stats(Self, ArrayView[(String, String)], file? : @moonpsec.FileId) -> (@moonpsec.ParseOutput[ParseForest], RnglrStats)
 
 #derive(Eq, @debug.Debug)
 pub(all) struct CfgRule {
@@ -48,6 +50,10 @@ pub(all) enum Disambiguate {
   PreferPriority
 }
 
+type FnFilter
+pub fn FnFilter::new((ParseForest, SppfNode, ArrayView[PackedNode]) -> Int32?) -> Self
+pub impl ForestFilter for FnFilter
+
 #derive(Eq, @debug.Debug)
 pub(all) struct PackedNode {
   rule_id : Int32
@@ -63,8 +69,28 @@ pub struct ParseForest {
   root : SppfRef?
 }
 pub fn ParseForest::derivation_count(Self) -> Int32
+pub fn ParseForest::derivations(Self, max_count? : Int32) -> Array[@cst.SyntaxNode[String]]
 pub fn ParseForest::extract_into(Self, @moonpsec.TreeSink[String], strategy? : Disambiguate) -> Unit
+pub fn ParseForest::extract_with(Self, @moonpsec.TreeSink[String], &ForestFilter) -> Bool
+pub fn ParseForest::prune(Self, &ForestFilter) -> Self
 pub fn ParseForest::to_cst(Self, strategy? : Disambiguate) -> @cst.SyntaxNode[String]?
+pub fn ParseForest::to_cst_with(Self, &ForestFilter) -> @cst.SyntaxNode[String]?
+
+pub struct PriorityFilter {
+  prefer_left : Bool
+}
+pub fn PriorityFilter::new(prefer_left? : Bool) -> Self
+pub impl ForestFilter for PriorityFilter
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RnglrStats {
+  gss_nodes : Int32
+  gss_merges : Int32
+  sppf_nodes : Int32
+}
+pub fn RnglrStats::equal(Self, Self) -> Bool
+pub fn RnglrStats::not_equal(Self, Self) -> Bool
+pub fn RnglrStats::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) struct SppfNode {
@@ -92,3 +118,6 @@ pub fn SppfRef::to_repr(Self) -> @debug.Repr
 // Type aliases
 
 // Traits
+pub(open) trait ForestFilter {
+  fn select(Self, ParseForest, SppfNode, ArrayView[PackedNode]) -> Int32?
+}

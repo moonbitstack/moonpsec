@@ -24,7 +24,7 @@ NOTE = (
     "with. They are built by the library; a grammar only holds parsers."
 )
 
-DECL = re.compile(r"^(?:pub(?:\((?:\w+)\))?\s+)?(fn(?:\[[^\]]*\])?|let|struct|enum|suberror|type|typealias)\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)")
+DECL = re.compile(r"^(?:pub(?:\((?:\w+)\))?\s+)?(fn(?:\[[^\]]*\])?|let|struct|enum|suberror|trait|type|typealias)\s+([A-Za-z_]\w*(?:::[A-Za-z_]\w*)?)")
 TYPE_KINDS = ("struct", "enum", "suberror", "trait", "type")
 
 

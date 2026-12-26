@@ -1,6 +1,6 @@
 name = "moonbitstack/moonpsec"
 
-version = "0.4.1"
+version = "0.5.0"
 
 readme = "README.md"
 
@@ -28,6 +28,24 @@ keywords = [
   "error-message",
   "diagnostic",
   "peg",
+  "packrat",
+  "lr1",
+  "ielr",
+  "glr",
+  "rnglr",
+  "sppf",
+  "cst",
+  "rowan",
+  "tree-sitter",
+  "lalrpop",
+  "menhir",
+  "logos",
+  "pest",
+  "ariadne",
+  "sarif",
+  "pretty-printer",
+  "wadler-lindig",
+  "constrained-decoding",
   "bnf",
   "ebnf",
   "json",
@@ -36,11 +54,12 @@ keywords = [
   "winnow",
 ]
 
-description = "Parser combinators for MoonBit: small parsers assembled into a grammar, with line and column errors, merged expected sets, explicit backtracking, operator tables and incremental input."
+description = "Five-paradigm parser frontend: combinators, Hopcroft DFA lexer, Warth Packrat PEG, Pager LR(1)/IELR(1), RNGLR/SPPF, Wagner-Graham incremental CST, S-expression queries, Wadler-Lindig formatter, constrained decoding masks, and Ariadne/SARIF diagnostics."
 
 source = "src"
 
 import {
-  "moonbitstack/moonast@0.5.0",
-  "moonbitstack/moonucd@0.3.0",
+  "moonbitstack/moonast@0.6.0",
+  "moonbitstack/moonucd@0.4.0",
+  "moonbitstack/moonknob@0.5.0",
 }

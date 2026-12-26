@@ -276,3 +276,71 @@ pub fn take(times : Int32) -> Parser[String] {
     Value(st.text.exact_view(start=st.at, end=at.at).to_owned(), at)
   })
 }
+
+///|
+/// Runs the parser and then requires the text to end.
+///
+/// ```mbt check
+/// test {
+///   assert_eq(@moonpsec.run(@moonpsec.any_char, "a"), Ok('a'))
+/// }
+/// ```
+pub fn[T] Parser::eof(self : Parser[T]) -> Parser[T] {
+  self.skip(eof)
+}
+
+///|
+/// Runs a parser and then puts the position back, keeping its value.
+///
+/// A `look_ahead` never reads: whatever it matched is still there for the
+/// parser that follows, which is how one parser checks what comes next
+/// without taking it.
+pub fn[T] Parser::look_ahead(self : Parser[T]) -> Parser[T] {
+  Parser::new(st => {
+    match self.apply(st) {
+      Value(value, _) => Value(value, st)
+      Problem(error, consumed) => Problem(error, consumed)
+      Starved(need) => Starved(need)
+    }
+  })
+}
+
+///|
+/// Succeeds, reading nothing, exactly when the parser fails.
+///
+/// The refusal of the inner parser becomes an expectation of nothing at all;
+/// what it matched becomes the surprising thing. `not_followed_by(keyword)`
+/// is how a grammar says "an identifier, but not a reserved word".
+pub fn[T] Parser::not_followed_by(self : Parser[T]) -> Parser[Unit] {
+  Parser::new(fn(st) {
+    match self.apply(st) {
+      Value(_, _) =>
+        Problem(
+          {
+            position: st.position(),
+            got: Some(found(st)),
+            want: [],
+            notes: [],
+          },
+          false,
+        )
+      Problem(error, _) =>
+        if st.limit_hit.val is Some(_) {
+          Problem(error, true)
+        } else {
+          Value((), st)
+        }
+      Starved(need) => Starved(need)
+    }
+  })
+}
+
+///|
+/// What a reader would call the thing at the current position: the character,
+/// or the end of the text.
+fn found(st : State) -> Item {
+  match st.peek() {
+    Some(ch) => Item::Token(ch)
+    None => Item::End
+  }
+}

@@ -9,11 +9,15 @@ import {
 // Values
 pub fn compile_dfa(ArrayView[(Regex, Int32)]) -> DfaTable
 
+pub fn is_unicode_category(Char, String) -> Bool
+
 pub fn is_xid_continue(Char) -> Bool
 
 pub fn is_xid_start(Char) -> Bool
 
 pub fn scan_xid_ident(StringView, Int32) -> (String, Int32)?
+
+pub fn unicode_category_ranges(String) -> Array[(Int32, Int32)]
 
 // Errors
 
@@ -27,6 +31,7 @@ pub struct DfaTable {
   start_state : Int32
   unminimized_states : Int32
 }
+pub fn DfaTable::match_all_accepts(Self, BytesView, Int32) -> Array[(Int32, Int32)]
 pub fn DfaTable::match_longest(Self, BytesView, Int32) -> (Int32, Int32)?
 
 pub(all) struct LexRule[K] {
@@ -44,12 +49,16 @@ pub fn[K] ModalLexer::add_mode(Self[K], String, Array[LexRule[K]]) -> Unit
 pub fn[K] ModalLexer::new(default_mode? : String) -> Self[K]
 pub fn[K] ModalLexer::tokenize(Self[K], String, file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[Array[Token[K]]]
 pub fn[K] ModalLexer::tokenize_input(Self[K], String, file? : @moonpsec.FileId) -> (@moonpsec.TokenInput[Token[K]], Array[@moonpsec.Diagnostic])
+pub fn[K] ModalLexer::tokenize_views(Self[K], StringView, file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[Array[TokenView[K]]]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Regex {
   Empty
   Byte(Int32)
   Range(Int32, Int32)
+  NotRange(Int32, Int32)
+  UnicodeCat(String)
+  Trailing(Regex, Regex)
   Seq(Array[Regex])
   Alt(Array[Regex])
   Star(Regex)
@@ -62,7 +71,10 @@ pub fn Regex::equal(Self, Self) -> Bool
 pub fn Regex::ident() -> Self
 pub fn Regex::lit(String) -> Self
 pub fn Regex::not_equal(Self, Self) -> Bool
+pub fn Regex::not_range(Char, Char) -> Self
 pub fn Regex::to_repr(Self) -> @debug.Repr
+pub fn Regex::trailing(Self, Self) -> Self
+pub fn Regex::unicode_category(String) -> Self
 pub fn Regex::whitespace() -> Self
 
 #derive(Eq, @debug.Debug)
@@ -74,6 +86,16 @@ pub(all) struct Token[K] {
 pub fn[K : Eq] Token::equal(Self[K], Self[K]) -> Bool
 pub fn[K : Eq] Token::not_equal(Self[K], Self[K]) -> Bool
 pub fn[K : @debug.Debug] Token::to_repr(Self[K]) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TokenView[K] {
+  kind : K
+  text : StringView
+  span : @moonpsec.Span
+}
+pub fn[K : Eq] TokenView::equal(Self[K], Self[K]) -> Bool
+pub fn[K : Eq] TokenView::not_equal(Self[K], Self[K]) -> Bool
+pub fn[K : @debug.Debug] TokenView::to_repr(Self[K]) -> @debug.Repr
 
 // Type aliases
 

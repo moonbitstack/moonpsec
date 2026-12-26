@@ -3,8 +3,9 @@
 
 ///|
 /// Generator translating `#psec.peg(grammar="...", start?="...")` and
-/// `#psec.rule(name="...", expr="...")` attributes into direct `@peg.PegExpr`
-/// builders with compile-time left-recursion and syntax validation.
+/// `#psec.rule(name="...", expr="...")` attributes into direct inline
+/// recursive-descent / Warth left-recursion `.g.mbt` state machines alongside
+/// `@peg.Grammar` builders.
 pub(all) struct PegGenerator {}
 
 ///|
@@ -91,14 +92,8 @@ fn check_left_recursion(g : @peg.Grammar) -> Unit raise {
       }
     }
   }
-  // 0 = unvisited, 1 = visiting, 2 = done
   let state : Map[String, Int32] = Map([])
-  fn dfs(
-    cur : String,
-    g : @peg.Grammar,
-    nullable : Map[String, Bool],
-    state : Map[String, Int32],
-  ) -> Unit raise {
+  fn dfs(cur : String) -> Unit raise {
     let st = state.get(cur).unwrap_or(0)
     if st == 1 {
       fail("Refused: left-recursive PEG rule cycle involving '" + cur + "'")
@@ -107,107 +102,20 @@ fn check_left_recursion(g : @peg.Grammar) -> Unit raise {
       return
     }
     state[cur] = 1
-    match g.rules.get(cur) {
-      Some(expr) => {
-        let refs : Array[String] = []
-        collect_leading_refs(expr, nullable, refs)
-        for next_rule in refs {
-          dfs(next_rule, g, nullable, state)
-        }
+    if g.rules.get(cur) is Some(expr) {
+      let refs : Array[String] = []
+      collect_leading_refs(expr, nullable, refs)
+      for next_rule in refs {
+        dfs(next_rule)
       }
-      None => ()
     }
     state[cur] = 2
   }
 
   for name, _ in g.rules {
     if state.get(name).unwrap_or(0) == 0 {
-      dfs(name, g, nullable, state)
+      dfs(name)
     }
-  }
-}
-
-///|
-fn char_literal(c : Char) -> String {
-  match c {
-    '\'' => "'\\''"
-    '\\' => "'\\\\'"
-    '\n' => "'\\n'"
-    '\r' => "'\\r'"
-    '\t' => "'\\t'"
-    _ => "'" + c.to_string() + "'"
-  }
-}
-
-///|
-fn render_peg_expr(expr : @peg.PegExpr) -> @quote.Code raise {
-  match expr {
-    Lit(s) =>
-      @quote.expr("@peg.PegExpr::Lit($s)").set("s", @quote.string(s)).render()
-    Range(lo, hi) =>
-      @quote.expr(
-        "@peg.PegExpr::Range(" +
-        char_literal(lo) +
-        ", " +
-        char_literal(hi) +
-        ")",
-      ).render()
-    Any => @quote.expr("@peg.PegExpr::Any").render()
-    Seq(items) => {
-      let rendered : Array[@quote.Code] = []
-      for item in items {
-        rendered.push(render_peg_expr(item))
-      }
-      @quote.expr("@peg.PegExpr::Seq([$items*])")
-      .splice("items", rendered)
-      .render()
-    }
-    Choice(alts) => {
-      let rendered : Array[@quote.Code] = []
-      for alt in alts {
-        rendered.push(render_peg_expr(alt))
-      }
-      @quote.expr("@peg.PegExpr::Choice([$alts*])")
-      .splice("alts", rendered)
-      .render()
-    }
-    Star(inner) =>
-      @quote.expr("@peg.PegExpr::Star($inner)")
-      .set("inner", render_peg_expr(inner))
-      .render()
-    Plus(inner) =>
-      @quote.expr("@peg.PegExpr::Plus($inner)")
-      .set("inner", render_peg_expr(inner))
-      .render()
-    Opt(inner) =>
-      @quote.expr("@peg.PegExpr::Opt($inner)")
-      .set("inner", render_peg_expr(inner))
-      .render()
-    AndPred(inner) =>
-      @quote.expr("@peg.PegExpr::AndPred($inner)")
-      .set("inner", render_peg_expr(inner))
-      .render()
-    NotPred(inner) =>
-      @quote.expr("@peg.PegExpr::NotPred($inner)")
-      .set("inner", render_peg_expr(inner))
-      .render()
-    Ref(name) =>
-      @quote.expr("@peg.PegExpr::Ref($name)")
-      .set("name", @quote.string(name))
-      .render()
-    Custom(cname) =>
-      @quote.expr("@peg.PegExpr::Custom($cname)")
-      .set("cname", @quote.string(cname))
-      .render()
-    Cut => @quote.expr("@peg.PegExpr::Cut").render()
-    Atomic(inner) =>
-      @quote.expr("@peg.PegExpr::Atomic($inner)")
-      .set("inner", render_peg_expr(inner))
-      .render()
-    Silent(inner) =>
-      @quote.expr("@peg.PegExpr::Silent($inner)")
-      .set("inner", render_peg_expr(inner))
-      .render()
   }
 }
 
@@ -230,12 +138,9 @@ pub impl @gen.Generator for PegGenerator with fn generate(self, decls) {
     }
     let peg_args = peg_schema.bind(peg_attr, file~)
     let buf = StringBuilder()
-    match peg_args.str("grammar") {
-      Some(gtext) => {
-        buf.write_string(gtext)
-        buf.write_char('\n')
-      }
-      None => ()
+    if peg_args.str("grammar") is Some(gtext) {
+      buf.write_string(gtext)
+      buf.write_char('\n')
     }
     let mut first_rule : String? = None
     for ra in @attr.all(attrs, "psec.rule") {
@@ -245,13 +150,9 @@ pub impl @gen.Generator for PegGenerator with fn generate(self, decls) {
       if first_rule is None {
         first_rule = Some(rname)
       }
-      buf.write_string(rname)
-      buf.write_string(" = { ")
-      buf.write_string(rexpr)
-      buf.write_string(" }\n")
+      buf.write_string("\{rname} = { \{rexpr} }\n")
     }
-    let dsl = buf.to_string()
-    let g = match @peg.parse_grammar(dsl) {
+    let g = match @peg.parse_grammar(buf.to_string()) {
       Ok(gram) => gram
       Err(err) => fail("Refused: invalid #psec.peg grammar: " + err.message)
     }
@@ -285,38 +186,115 @@ pub impl @gen.Generator for PegGenerator with fn generate(self, decls) {
         "' not found in #psec.peg grammar",
       )
     }
+    let rule_names : Array[String] = []
+    let rule_ids : Map[String, Int32] = Map([])
     let add_stmts : Array[@quote.Code] = []
     for rname, rexpr in g.rules {
+      let rid = rule_names.length()
+      rule_names.push(rname)
+      rule_ids[rname] = rid
       let stmt = @quote.expr("g.add_rule($rname, $rexpr)")
         .set("rname", @quote.string(rname))
         .set("rexpr", render_peg_expr(rexpr))
         .render()
       add_stmts.push(stmt)
     }
+    let start_id = rule_ids[start_rule]
+    let rule_switch = @quote.expr(render_rule_switch(rule_names, g, rule_ids)).render()
     let tmpl =
       #|///|
       #|/// Static PEG grammar compiled from `#psec.peg`.
-      #|pub fn $T::peg_grammar() -> @peg.Grammar {
+      #|pub fn $Target::peg_grammar() -> @peg.Grammar {
       #|  let g = @peg.Grammar::new()
       #|  $adds*
       #|  g
       #|}
       #|
       #|///|
+      #|/// Direct inline recursive-descent & Warth left-recursion recognizer
+      #|/// compiled from `#psec.peg` with integer `(rule_id, offset)` memo slots.
+      #|pub fn $Target::match_peg(input : StringView) -> Int32? {
+      #|  let n = input.length()
+      #|  let memo : Array[Map[Int32, (Int32, Int32)]] = []
+      #|  for _ in 0..<=n {
+      #|    memo.push(Map([]))
+      #|  }
+      #|  fn eval_body(
+      #|    rid : Int32,
+      #|    pos : Int32,
+      #|    call : (Int32, Int32) -> (Int32, Bool),
+      #|  ) -> (Int32, Bool) {
+      #|    $body_switch
+      #|  }
+      #|  fn call_rule(rid : Int32, pos : Int32) -> (Int32, Bool) {
+      #|    match memo[pos].get(rid) {
+      #|      Some((tag, end_p)) =>
+      #|        if tag == 1 {
+      #|          return (end_p, false)
+      #|        } else if tag == 0 {
+      #|          return (-1, false)
+      #|        } else {
+      #|          memo[pos][rid] = (3, end_p)
+      #|          return (end_p, false)
+      #|        }
+      #|      None => ()
+      #|    }
+      #|    memo[pos][rid] = (2, -1)
+      #|    let (first_end, first_cut) = eval_body(rid, pos, call_rule)
+      #|    let involved = match memo[pos].get(rid) {
+      #|      Some((tag, _)) => tag == 3
+      #|      None => false
+      #|    }
+      #|    if !involved {
+      #|      memo[pos][rid] = if first_end >= 0 { (1, first_end) } else { (0, -1) }
+      #|      return (first_end, first_cut)
+      #|    }
+      #|    if first_end < 0 {
+      #|      memo[pos][rid] = (0, -1)
+      #|      return (-1, first_cut)
+      #|    }
+      #|    let mut best = first_end
+      #|    memo[pos][rid] = (3, best)
+      #|    while true {
+      #|      let stale : Array[Int32] = []
+      #|      for k, v in memo[pos] {
+      #|        if k != rid && v.0 < 2 {
+      #|          stale.push(k)
+      #|        }
+      #|      }
+      #|      for k in stale {
+      #|        let _ = memo[pos].remove(k)
+      #|      }
+      #|      let (next_end, _) = eval_body(rid, pos, call_rule)
+      #|      if next_end > best {
+      #|        best = next_end
+      #|        memo[pos][rid] = (3, best)
+      #|      } else {
+      #|        break
+      #|      }
+      #|    }
+      #|    memo[pos][rid] = (1, best)
+      #|    (best, false)
+      #|  }
+      #|  let (end_pos, _) = call_rule($start_id, 0)
+      #|  if end_pos >= 0 { Some(end_pos) } else { None }
+      #|}
+      #|
+      #|///|
       #|/// Parse input using the compiled `#psec.peg` grammar.
-      #|pub fn $T::parse_peg(
+      #|pub fn $Target::parse_peg(
       #|  input : StringView,
       #|) -> @psec.ParseOutput[@cst.SyntaxNode[String]] {
-      #|  $T::peg_grammar().parse($start, input)
+      #|  $Target::peg_grammar().parse($start, input)
       #|}
       #|
       #|///|
       #|/// Parse input with custom stateful `@peg.CustomRule` escape hatches registered.
-      #|pub fn $T::parse_peg_with(
+      #|pub fn $Target::parse_peg_with(
       #|  input : StringView,
       #|  customs : Array[(String, &@peg.CustomRule)],
       #|) -> @psec.ParseOutput[@cst.SyntaxNode[String]] {
-      #|  let g = $T::peg_grammar()
+      #|  let g = $Target::peg_grammar()
       #|  for pair in customs {
       #|    let (name, rule) = pair
       #|    g.register_custom(name, rule)
@@ -324,8 +302,10 @@ pub impl @gen.Generator for PegGenerator with fn generate(self, decls) {
       #|  g.parse($start, input)
       #|}
     let rendered = @quote.items(tmpl)
-      .set("T", @quote.ident(name))
+      .set("Target", @quote.ident(name))
       .set("start", @quote.string(start_rule))
+      .set("start_id", @quote.int(start_id))
+      .set("body_switch", rule_switch)
       .splice("adds", add_stmts)
       .render()
     out.push(rendered)

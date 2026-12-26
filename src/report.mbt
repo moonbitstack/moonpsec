@@ -18,6 +18,52 @@ pub extend Severity with Eq::{equal, not_equal}
 pub extend Severity with Debug::{to_repr}
 
 ///|
+/// Decidable error classification aligned with `moonward.ErrorClass`:
+/// `Refused` marks malformed input (non-retryable syntax error), while
+/// `Exceeded` marks a resource bound breach (`max_depth`, `fuel`, or
+/// `max_errors`).
+#derive(Eq, Debug)
+pub(all) enum ErrorClass {
+  Refused
+  Exceeded
+}
+
+///|
+pub extend ErrorClass with Eq::{equal, not_equal}
+
+///|
+pub extend ErrorClass with Debug::{to_repr}
+
+///|
+/// Typed parse error raised by configured parse entry points (`run_with`,
+/// `parse_with`), separating syntax refusals from resource-limit breaches.
+#derive(Eq, Debug)
+pub(all) suberror ParseError {
+  Refused(Refused)
+  Exceeded(reason~ : String, position~ : Position, limit~ : Int32)
+}
+
+///|
+/// Classifies a `ParseError` into `ErrorClass::Refused` or `ErrorClass::Exceeded`.
+pub fn ParseError::error_class(self : ParseError) -> ErrorClass {
+  match self {
+    Refused(r) => r.error_class()
+    Exceeded(..) => ErrorClass::Exceeded
+  }
+}
+
+///|
+pub impl Show for ParseError with fn output(self, logger) {
+  match self {
+    Refused(r) => logger.write_string(r.to_string())
+    Exceeded(reason~, position~, limit~) =>
+      logger.write_string(
+        "\{position.to_string()}: limit exceeded: \{reason} (limit=\{limit})",
+      )
+  }
+}
+
+///|
 /// Highlighted source label attached to a `Diagnostic`.
 #derive(Eq, Debug)
 pub(all) struct DiagLabel {
@@ -127,6 +173,20 @@ pub fn Diagnostic::with_suggestion(
 }
 
 ///|
+/// Classifies a `Diagnostic` into `ErrorClass::Refused` or `ErrorClass::Exceeded`.
+pub fn Diagnostic::error_class(self : Diagnostic) -> ErrorClass {
+  if self.code == "E0002" || self.code == "P0003" {
+    return ErrorClass::Exceeded
+  }
+  for note in self.notes {
+    if note.has_prefix("limit exceeded:") {
+      return ErrorClass::Exceeded
+    }
+  }
+  ErrorClass::Refused
+}
+
+///|
 /// Sink trait for diagnostics (terminal renderer, collector, SARIF writer).
 pub(open) trait DiagSink {
   fn emit(Self, Diagnostic) -> Unit
@@ -139,6 +199,7 @@ pub struct DiagCollector {
 }
 
 ///|
+/// Creates an empty `DiagCollector`.
 pub fn DiagCollector::new() -> DiagCollector {
   { diagnostics: [], }
 }
@@ -149,6 +210,7 @@ pub impl DiagSink for DiagCollector with fn emit(self, diag) {
 }
 
 ///|
+/// Returns whether any collected diagnostic has `Severity::Error`.
 pub fn DiagCollector::has_errors(self : DiagCollector) -> Bool {
   for d in self.diagnostics {
     if d.severity == Error {
@@ -174,6 +236,7 @@ pub extend ParseOutput with Eq::{equal, not_equal}
 pub extend ParseOutput with Debug::{to_repr}
 
 ///|
+/// Returns `true` when parsing produced a value with zero error diagnostics.
 pub fn[T] ParseOutput::is_ok(self : ParseOutput[T]) -> Bool {
   for d in self.diagnostics {
     if d.severity == Error {
@@ -184,11 +247,24 @@ pub fn[T] ParseOutput::is_ok(self : ParseOutput[T]) -> Bool {
 }
 
 ///|
+/// Classifies a `Refused` error as `ErrorClass::Exceeded` when triggered by a
+/// depth/fuel/error-count limit, or `ErrorClass::Refused` for syntax errors.
+pub fn Refused::error_class(self : Refused) -> ErrorClass {
+  for note in self.notes {
+    if note.has_prefix("limit exceeded:") {
+      return ErrorClass::Exceeded
+    }
+  }
+  ErrorClass::Refused
+}
+
+///|
 /// Converts a legacy combinator `Refused` into a structured `Diagnostic`.
 pub fn Refused::to_diagnostic(self : Refused, file : FileId) -> Diagnostic {
   let pos = self.position.at
   let span = Span::new(file, pos, pos + 1)
-  let mut diag = Diagnostic::error(self.message()).with_label(
+  let code = if self.error_class() == Exceeded { "E0002" } else { "E0001" }
+  let mut diag = Diagnostic::error(self.message(), code~).with_label(
     span,
     self.message(),
     primary=true,

@@ -21,6 +21,7 @@ pub fn Grammar::add_rule(Self, String, PegExpr) -> Unit
 pub fn Grammar::new() -> Self
 pub fn Grammar::parse(Self, String, StringView, file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[@cst.SyntaxNode[String]]
 pub fn Grammar::parse_into(Self, String, StringView, @moonpsec.TreeSink[String], file? : @moonpsec.FileId) -> Array[@moonpsec.Diagnostic]
+pub fn Grammar::parse_with(Self, String, StringView, config? : @moonpsec.ParseConfig, max_depth? : Int32, fuel? : Int32, file? : @moonpsec.FileId) -> (@moonpsec.ParseOutput[@cst.SyntaxNode[String]], PegStats)
 pub fn Grammar::register_custom(Self, String, &CustomRule) -> Unit
 pub fn Grammar::validate(Self, String, StringView, file? : @moonpsec.FileId) -> Bool
 
@@ -45,6 +46,17 @@ pub(all) enum PegExpr {
 pub fn PegExpr::equal(Self, Self) -> Bool
 pub fn PegExpr::not_equal(Self, Self) -> Bool
 pub fn PegExpr::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PegStats {
+  memo_entries : Int32
+  memo_evictions : Int32
+  peak_memo_entries : Int32
+  steps : Int32
+}
+pub fn PegStats::equal(Self, Self) -> Bool
+pub fn PegStats::not_equal(Self, Self) -> Bool
+pub fn PegStats::to_repr(Self) -> @debug.Repr
 
 // Type aliases
 

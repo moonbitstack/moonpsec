@@ -82,8 +82,13 @@ pub struct LrTable {
   canonical_states : Int32
   pager_states : Int32
 }
+pub fn LrTable::conflict_diagnostic(Self, ConflictReport, file? : @moonpsec.FileId) -> @moonpsec.Diagnostic
+pub fn LrTable::conflict_diagnostics(Self, file? : @moonpsec.FileId) -> Array[@moonpsec.Diagnostic]
+pub fn LrTable::explain_conflict(Self, ConflictReport) -> String
 pub fn LrTable::parse(Self, @moonpsec.Input[(String, String)], file? : @moonpsec.FileId) -> @moonpsec.ParseOutput[@cst.SyntaxNode[String]]
 pub fn LrTable::parse_into(Self, @moonpsec.Input[(String, String)], @moonpsec.TreeSink[String], file? : @moonpsec.FileId) -> Array[@moonpsec.Diagnostic]
+pub fn LrTable::predict_expected(Self, ArrayView[(String, String)]) -> @moonpsec.ExpectedSet
+pub fn LrTable::token_mask(Self, ArrayView[(String, String)], @moonpsec.TokenMask) -> Array[Bool]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Production {

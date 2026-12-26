@@ -14,7 +14,7 @@ that place.
 ```moonbit
 // moon.mod
 import {
-  "moonbitstack/moonpsec@0.3.1",
+  "moonbitstack/moonpsec@0.5.0",
 }
 ```
 
@@ -85,11 +85,12 @@ test {
 ## PEG, Lex, LR(1), GLR, CST, and Diagnostics
 
 Import `"moonbitstack/moonpsec/peg"` for runtime pest-style PEG grammars
-(`parse_grammar`, `Grammar::register_custom`, `Grammar::parse`, `Grammar::validate`),
-`"moonbitstack/moonpsec/lex"` (`ModalLexer`), `"moonbitstack/moonpsec/lr"`
-(`compile_lr` Pager LR(1)), `"moonbitstack/moonpsec/glr"` (`CfgGrammar` SPPF),
-`"moonbitstack/moonpsec/cst"` (`CstSink`, `IncrementalTree`), `"moonbitstack/moonpsec/diag"`
-(`AriadneRenderer`, `SarifRenderer`), and `"moonbitstack/moonpsec/codegen"`
+(`parse_grammar`, `Grammar::register_custom`, `Grammar::parse`, `Grammar::parse_with`, `Grammar::validate`),
+`"moonbitstack/moonpsec/lex"` (`ModalLexer`, `Regex::unicode_category`, `Regex::trailing`, `tokenize_views`),
+`"moonbitstack/moonpsec/lr"` (`compile_lr` Pager LR(1)/IELR(1), CPCT+ recovery, `conflict_diagnostics`, `predict_expected`),
+`"moonbitstack/moonpsec/glr"` (`CfgGrammar` `parse_rnglr`, `ForestFilter`, `derivations`),
+`"moonbitstack/moonpsec/cst"` (`CstSink`, `NodeCache`, `IncrementalTree::apply_edit_span`, `CstQuery`, `Doc`/`pretty`/`FormatTrivia`),
+`"moonbitstack/moonpsec/diag"` (`AriadneRenderer`, `SarifRenderer`), and `"moonbitstack/moonpsec/codegen"`
 (`PegGenerator`, `LexGenerator`, `LrGenerator`).
 
 ```moonbit
@@ -104,6 +105,7 @@ test {
     #|pub struct PairGrammar {}
   let code = @gen.render(@codegen.PegGenerator::new(), [("pair.mbt", src)])
   assert_true(code.contains("PairGrammar::parse_peg("))
+  assert_true(code.contains("PairGrammar::match_peg("))
 }
 ```
 

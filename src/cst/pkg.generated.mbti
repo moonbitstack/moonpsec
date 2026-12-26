@@ -7,14 +7,62 @@ import {
 }
 
 // Values
+pub fn pretty(Doc, width? : Int32) -> String
 
 // Errors
 
 // Types and methods
+type CstQuery[K]
+pub fn[K] CstQuery::captures(Self[K], SyntaxNode[K]) -> Array[QueryCapture[K]]
+pub fn[K] CstQuery::captures_in_range(Self[K], SyntaxNode[K], @moonpsec.Span) -> Array[QueryCapture[K]]
+pub fn CstQuery::compile(StringView, file? : @moonpsec.FileId) -> Result[Self[String], @moonpsec.Diagnostic]
+pub fn[K] CstQuery::compile_with(StringView, (K) -> String, file? : @moonpsec.FileId) -> Result[Self[K], @moonpsec.Diagnostic]
+pub fn[K] CstQuery::matches(Self[K], SyntaxNode[K]) -> Array[QueryMatch[K]]
+
 type CstSink[K]
 pub fn[K] CstSink::as_sink(Self[K]) -> @moonpsec.TreeSink[K]
 pub fn[K] CstSink::finish(Self[K]) -> SyntaxNode[K]?
 pub fn[K] CstSink::new() -> Self[K]
+pub fn[K : Eq + Hash] CstSink::with_cache(NodeCache[K]) -> Self[K]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Doc {
+  Nil
+  Text(String)
+  Line
+  SoftLine
+  HardLine
+  Concat(Doc, Doc)
+  Nest(Int32, Doc)
+  Group(Doc)
+  Align(Doc)
+  IfFlat(Doc, Doc)
+}
+pub fn Doc::align(Self) -> Self
+pub fn Doc::concat(Self, Self) -> Self
+pub fn Doc::equal(Self, Self) -> Bool
+pub fn Doc::group(Self) -> Self
+pub fn Doc::hardline() -> Self
+pub fn Doc::if_flat(Self, Self) -> Self
+pub fn Doc::join(ArrayView[Self], Self) -> Self
+pub fn Doc::line() -> Self
+pub fn Doc::nest(Int32, Self) -> Self
+pub fn Doc::nil() -> Self
+pub fn Doc::not_equal(Self, Self) -> Bool
+pub fn Doc::softline() -> Self
+pub fn Doc::text(String) -> Self
+pub fn Doc::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FormatTrivia {
+  leading : Array[TriviaItem]
+  trailing : Array[TriviaItem]
+}
+pub fn FormatTrivia::equal(Self, Self) -> Bool
+pub fn[K] FormatTrivia::extract(SyntaxNode[K], is_trivia~ : (K) -> Bool, is_comment~ : (K) -> Bool) -> Self
+pub fn FormatTrivia::not_equal(Self, Self) -> Bool
+pub fn FormatTrivia::to_repr(Self) -> @debug.Repr
+pub fn FormatTrivia::wrap(Self, Doc) -> Doc
 
 #derive(Eq, @debug.Debug)
 pub(all) enum GreenElement[K] {
@@ -53,22 +101,83 @@ pub struct IncrementalTree[K] {
   mut reused_subtrees : Int32
 }
 pub fn[K] IncrementalTree::apply_edit(Self[K], TextEdit, (String) -> SyntaxNode[K]) -> SyntaxNode[K]
+pub fn[K] IncrementalTree::apply_edit_cached(Self[K], TextEdit, NodeCache[K], (String, NodeCache[K]) -> SyntaxNode[K]) -> SyntaxNode[K]
+pub fn[K] IncrementalTree::apply_edit_span(Self[K], TextEdit, (StringView) -> Array[GreenElement[K]]) -> SyntaxNode[K]
 pub fn[K] IncrementalTree::new(String, SyntaxNode[K]) -> Self[K]
 
-#derive(Eq, @debug.Debug)
+type NodeCache[K]
+pub fn[K] NodeCache::hits(Self[K]) -> Int32
+pub fn[K : Eq + Hash] NodeCache::intern_node(Self[K], K, Array[GreenElement[K]]) -> GreenNode[K]
+pub fn[K : Eq + Hash] NodeCache::intern_token(Self[K], K, String) -> GreenToken[K]
+pub fn[K] NodeCache::misses(Self[K]) -> Int32
+pub fn[K] NodeCache::new() -> Self[K]
+pub fn[K] NodeCache::size(Self[K]) -> Int32
+
+pub(all) struct QueryCapture[K] {
+  name : String
+  element : SyntaxElement[K]
+  start : Int32
+  end : Int32
+  text : String
+}
+
+pub(all) struct QueryMatch[K] {
+  pattern_index : Int32
+  captures : Array[QueryCapture[K]]
+}
+
+pub(all) enum SyntaxElement[K] {
+  Node(SyntaxNode[K])
+  Token(SyntaxToken[K])
+}
+pub fn[K] SyntaxElement::end(Self[K]) -> Int32
+pub fn[K] SyntaxElement::kind(Self[K]) -> K
+pub fn[K] SyntaxElement::start(Self[K]) -> Int32
+pub fn[K] SyntaxElement::text(Self[K]) -> String
+pub impl[K : Eq] Eq for SyntaxElement[K]
+pub impl[K : @debug.Debug] @debug.Debug for SyntaxElement[K]
+
 pub struct SyntaxNode[K] {
   green : GreenNode[K]
   offset : Int32
+  // private fields
 }
+pub fn[K] SyntaxNode::ancestors(Self[K]) -> Array[Self[K]]
+#alias("_[_]")
+pub fn[K] SyntaxNode::at(Self[K], Int32) -> Self[K]
 pub fn[K] SyntaxNode::children(Self[K]) -> Array[Self[K]]
+pub fn[K] SyntaxNode::covering_element(Self[K], Int32, Int32) -> SyntaxElement[K]
+pub fn[K] SyntaxNode::elements(Self[K]) -> Array[SyntaxElement[K]]
 pub fn[K] SyntaxNode::end(Self[K]) -> Int32
 pub fn[K : Eq] SyntaxNode::equal(Self[K], Self[K]) -> Bool
+pub fn[K] SyntaxNode::iter(Self[K]) -> Iter[Self[K]]
 pub fn[K] SyntaxNode::kind(Self[K]) -> K
 pub fn[K] SyntaxNode::new_root(GreenNode[K]) -> Self[K]
+pub fn[K] SyntaxNode::next_sibling(Self[K]) -> Self[K]?
 pub fn[K : Eq] SyntaxNode::not_equal(Self[K], Self[K]) -> Bool
+pub fn[K] SyntaxNode::parent(Self[K]) -> Self[K]?
+pub fn[K] SyntaxNode::prev_sibling(Self[K]) -> Self[K]?
+pub fn[K] SyntaxNode::siblings(Self[K]) -> Array[Self[K]]
 pub fn[K] SyntaxNode::start(Self[K]) -> Int32
 pub fn[K] SyntaxNode::text(Self[K]) -> String
 pub fn[K : @debug.Debug] SyntaxNode::to_repr(Self[K]) -> @debug.Repr
+pub fn[K] SyntaxNode::token_at_offset(Self[K], Int32) -> SyntaxToken[K]?
+pub fn[K] SyntaxNode::tokens(Self[K]) -> Array[SyntaxToken[K]]
+pub impl[K : Eq] Eq for SyntaxNode[K]
+pub impl[K : @debug.Debug] @debug.Debug for SyntaxNode[K]
+
+pub struct SyntaxToken[K] {
+  green : GreenToken[K]
+  offset : Int32
+  // private fields
+}
+pub fn[K] SyntaxToken::end(Self[K]) -> Int32
+pub fn[K] SyntaxToken::kind(Self[K]) -> K
+pub fn[K] SyntaxToken::parent(Self[K]) -> SyntaxNode[K]?
+pub fn[K] SyntaxToken::start(Self[K]) -> Int32
+pub fn[K] SyntaxToken::text(Self[K]) -> String
+pub impl[K : Eq] Eq for SyntaxToken[K]
+pub impl[K : @debug.Debug] @debug.Debug for SyntaxToken[K]
 
 #derive(Eq, @debug.Debug)
 pub(all) struct TextEdit {
@@ -79,6 +188,16 @@ pub(all) struct TextEdit {
 pub fn TextEdit::equal(Self, Self) -> Bool
 pub fn TextEdit::not_equal(Self, Self) -> Bool
 pub fn TextEdit::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TriviaItem {
+  text : String
+  is_comment : Bool
+  has_newline : Bool
+}
+pub fn TriviaItem::equal(Self, Self) -> Bool
+pub fn TriviaItem::not_equal(Self, Self) -> Bool
+pub fn TriviaItem::to_repr(Self) -> @debug.Repr
 
 // Type aliases
 

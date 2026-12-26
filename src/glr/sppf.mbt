@@ -35,18 +35,21 @@ pub extend CfgRule with Eq::{equal, not_equal}
 pub extend CfgRule with Debug::{to_repr}
 
 ///|
-/// Generalized CFG supporting arbitrary ambiguity, left/right recursion, and epsilon rules.
+/// Generalized CFG supporting arbitrary ambiguity, left/right recursion, and
+/// epsilon rules.
 pub struct CfgGrammar {
   start : String
   rules : Array[CfgRule]
 }
 
 ///|
+/// Creates an empty `CfgGrammar` starting at `start`.
 pub fn CfgGrammar::new(start : String) -> CfgGrammar {
   { start, rules: [], }
 }
 
 ///|
+/// Appends production `lhs -> rhs` with optional disambiguation `priority`.
 pub fn CfgGrammar::add_rule(
   self : CfgGrammar,
   lhs : String,
@@ -107,7 +110,7 @@ pub extend SppfNode with Eq::{equal, not_equal}
 pub extend SppfNode with Debug::{to_repr}
 
 ///|
-/// Shared Packed Parse Forest returned by generalized Earley/GLR parsing.
+/// Shared Packed Parse Forest returned by generalized Earley/RNGLR parsing.
 pub struct ParseForest {
   nodes : Array[SppfNode]
   root : SppfRef?
@@ -153,77 +156,6 @@ fn ParseForest::count_node(
 }
 
 ///|
-/// Disambiguation strategy for extracting a single CST from an ambiguous SPPF.
-pub(all) enum Disambiguate {
-  PreferFirst
-  PreferPriority
-}
-
-///|
-/// Extracts a single tree into `@psec.TreeSink[String]` using `strategy`
-/// (cycle-safe against cyclic SPPF nodes).
-pub fn ParseForest::extract_into(
-  self : ParseForest,
-  sink : @psec.TreeSink[String],
-  strategy~ : Disambiguate = PreferPriority,
-) -> Unit {
-  match self.root {
-    None => ()
-    Some(r) => self.emit_node(r, sink, strategy, [])
-  }
-}
-
-///|
-fn ParseForest::emit_node(
-  self : ParseForest,
-  ref_ : SppfRef,
-  sink : @psec.TreeSink[String],
-  strategy : Disambiguate,
-  visiting : Array[Int32],
-) -> Unit {
-  let node = self.nodes[ref_.id]
-  if node.is_token {
-    sink.token(node.label, node.token_text)
-    return
-  }
-  if visiting.contains(ref_.id) {
-    return
-  }
-  visiting.push(ref_.id)
-  sink.start_node(node.label)
-  if !node.alternatives.is_empty() {
-    let chosen = match strategy {
-      PreferFirst => node.alternatives[0]
-      PreferPriority => {
-        let mut best = node.alternatives[0]
-        for i in 1..<node.alternatives.length() {
-          if node.alternatives[i].priority > best.priority {
-            best = node.alternatives[i]
-          }
-        }
-        best
-      }
-    }
-    for ch in chosen.children {
-      self.emit_node(ch, sink, strategy, visiting)
-    }
-  }
-  sink.finish_node()
-  let _ = visiting.pop()
-}
-
-///|
-/// Extracts a single `@cst.SyntaxNode[String]` from the forest.
-pub fn ParseForest::to_cst(
-  self : ParseForest,
-  strategy~ : Disambiguate = PreferPriority,
-) -> @cst.SyntaxNode[String]? {
-  let sink = @cst.CstSink::new()
-  self.extract_into(sink.as_sink(), strategy~)
-  sink.finish()
-}
-
-///|
 priv struct EarleyItem {
   rule_id : Int32
   dot : Int32
@@ -238,7 +170,7 @@ fn earley_key(it : EarleyItem) -> String {
 }
 
 ///|
-/// Parses a token slice `(kind, text)` with an Earley/GLR SPPF recognizer.
+/// Parses a token slice `(kind, text)` with an Earley SPPF recognizer.
 pub fn CfgGrammar::parse_forest(
   self : CfgGrammar,
   tokens : ArrayView[(String, String)],
@@ -327,7 +259,6 @@ pub fn CfgGrammar::parse_forest(
             }
         }
       } else {
-        // Complete: attach packed alternative to SPPF node `(rule.lhs, origin, i)`.
         let sym_ref = intern_symbol(rule.lhs, false, "", it.origin, i)
         let packed : PackedNode = {
           rule_id: rule.id,

@@ -4,6 +4,7 @@ package "moonbitstack/moonpsec"
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/ref",
+  "moonbitstack/moonknob",
 }
 
 // Values
@@ -47,6 +48,8 @@ pub let lower : Parser[Char]
 
 pub fn[T] make_expr_parser(Parser[T], Array[Array[Operator[T]]]) -> Parser[T]
 
+pub fn[T] nested_delimiters(Char, Char, Parser[T], T) -> Parser[Repair[T]]
+
 pub let newline : Parser[Char]
 
 pub fn none_of(StringView) -> Parser[Char]
@@ -57,7 +60,14 @@ pub fn one_of(StringView) -> Parser[Char]
 
 pub fn[T] parse(Parser[T], StringView, tab? : Int32) -> Result[(T, Position), Refused]
 
+pub let parse_config : ParseConfig
+
+#callsite(autofill(loc))
+pub fn[T] parse_with(Parser[T], StringView, config? : ParseConfig, max_depth? : Int32, fuel? : Int32, max_errors? : Int32, tab? : Int32, wins? : @moonknob.Wins, clash? : @moonknob.OnClash[ParseConfig], loc~ : SourceLoc) -> (T, Position) raise ParseError
+
 pub let position : Parser[Position]
+
+pub fn[T] predict_expected(Parser[T], StringView, offset? : Int32, tab? : Int32) -> ExpectedSet
 
 pub let printable : Parser[Char]
 
@@ -65,11 +75,22 @@ pub let punctuation : Parser[Char]
 
 pub fn[T] pure(T) -> Parser[T]
 
+pub fn[T] recursive((Parser[T]) -> Parser[T]) -> Parser[T]
+
+#callsite(autofill(loc))
+pub fn resolve_parse_config(config? : ParseConfig, max_depth? : Int32, fuel? : Int32, max_errors? : Int32, tab? : Int32, wins? : @moonknob.Wins, clash? : @moonknob.OnClash[ParseConfig], loc~ : SourceLoc) -> ParseConfig
+
 pub fn[T] run(Parser[T], StringView, tab? : Int32) -> Result[T, Refused]
 
 pub fn[T] run_partial(Parser[T], StringView, tab? : Int32) -> Result[(T, StringView), Refused]
 
 pub fn[T] run_position(Parser[T], StringView, tab? : Int32) -> Result[(T, Position), Refused]
+
+#callsite(autofill(loc))
+pub fn[T] run_recovering(Parser[T], StringView, file? : FileId, config? : ParseConfig, max_depth? : Int32, fuel? : Int32, max_errors? : Int32, tab? : Int32, wins? : @moonknob.Wins, clash? : @moonknob.OnClash[ParseConfig], loc~ : SourceLoc) -> ParseOutput[T]
+
+#callsite(autofill(loc))
+pub fn[T] run_with(Parser[T], StringView, config? : ParseConfig, max_depth? : Int32, fuel? : Int32, max_errors? : Int32, tab? : Int32, wins? : @moonknob.Wins, clash? : @moonknob.OnClash[ParseConfig], loc~ : SourceLoc) -> T raise ParseError
 
 pub fn satisfy((Char) -> Bool, want? : Item) -> Parser[Char]
 
@@ -98,6 +119,13 @@ pub fn take_while1((Char) -> Bool) -> Parser[String]
 pub let upper : Parser[Char]
 
 // Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ParseError {
+  Refused(Refused)
+  Exceeded(reason~ : String, position~ : Position, limit~ : Int32)
+}
+pub fn ParseError::error_class(Self) -> ErrorClass
+pub impl Show for ParseError
 
 // Types and methods
 pub struct AstSink[K, Out] {
@@ -150,6 +178,7 @@ pub fn Diagnostic::equal(Self, Self) -> Bool
 pub fn Diagnostic::error(String, code? : String) -> Self
 #callsite(autofill(loc))
 pub fn Diagnostic::error_at(String, code? : String, loc~ : SourceLoc) -> Self
+pub fn Diagnostic::error_class(Self) -> ErrorClass
 pub fn Diagnostic::not_equal(Self, Self) -> Bool
 pub fn Diagnostic::to_repr(Self) -> @debug.Repr
 pub fn Diagnostic::with_label(Self, Span, String, primary? : Bool) -> Self
@@ -170,6 +199,28 @@ pub(all) enum EditOp {
 pub fn EditOp::equal(Self, Self) -> Bool
 pub fn EditOp::not_equal(Self, Self) -> Bool
 pub fn EditOp::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ErrorClass {
+  Refused
+  Exceeded
+}
+pub fn ErrorClass::equal(Self, Self) -> Bool
+pub fn ErrorClass::not_equal(Self, Self) -> Bool
+pub fn ErrorClass::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ExpectedSet {
+  offset : Int32
+  tokens : Array[String]
+  labels : Array[String]
+  accepts_eof : Bool
+}
+pub fn ExpectedSet::equal(Self, Self) -> Bool
+pub fn ExpectedSet::is_empty(Self) -> Bool
+pub fn ExpectedSet::new(Int32, Array[String], Array[String], Bool) -> Self
+pub fn ExpectedSet::not_equal(Self, Self) -> Bool
+pub fn ExpectedSet::to_repr(Self) -> @debug.Repr
 
 pub struct Feeder[T] {
   parser : Parser[T]
@@ -202,6 +253,8 @@ type Input[Sym]
 pub fn[Sym] Input::advance(Self[Sym]) -> Sym?
 pub fn[Sym] Input::checkpoint(Self[Sym]) -> Int32
 pub fn[Sym] Input::commit(Self[Sym]) -> Unit
+pub fn Input::from_chars(&CharInput) -> Self[Char]
+pub fn Input::from_stream(&InputStream) -> Self[Byte]
 pub fn[Sym] Input::is_eof(Self[Sym]) -> Bool
 pub fn[Sym] Input::new(peek~ : () -> Sym?, peek_at~ : (Int32) -> Sym?, advance~ : () -> Sym?, pos~ : () -> Int32, checkpoint~ : () -> Int32, restore~ : (Int32) -> Unit, commit~ : () -> Unit, is_eof~ : () -> Bool) -> Self[Sym]
 pub fn[Sym] Input::peek(Self[Sym]) -> Sym?
@@ -227,6 +280,21 @@ pub(all) enum Operator[T] {
   Ternary(Parser[Parser[(T, T, T) -> T]])
 }
 
+type PagedInput
+pub fn PagedInput::as_input(Self) -> Input[Byte]
+pub fn PagedInput::buffered_len(Self) -> Int32
+pub fn PagedInput::new(() -> Bytes?) -> Self
+pub fn PagedInput::peak_buffered(Self) -> Int32
+pub impl InputStream for PagedInput
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParseConfig {
+  max_depth : Int32
+  fuel : Int32
+  max_errors : Int32
+  tab : Int32
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct ParseOutput[T] {
   value : T?
@@ -245,6 +313,8 @@ pub fn[T] Parser::attempt(Self[T]) -> Self[T]
 pub fn[T] Parser::chain_left(Self[T], Self[(T, T) -> T]) -> Self[T]
 pub fn[T] Parser::chain_right(Self[T], Self[(T, T) -> T]) -> Self[T]
 pub fn[T] Parser::count(Self[T], Int32) -> Self[Array[T]]
+pub fn Parser::custom(&CustomParser) -> Self[String]
+pub fn[T] Parser::custom_fn((State) -> Reply[T]) -> Self[T]
 pub fn[T] Parser::eof(Self[T]) -> Self[T]
 pub fn[T] Parser::hidden(Self[T]) -> Self[T]
 pub fn[T] Parser::label(Self[T], String) -> Self[T]
@@ -266,6 +336,7 @@ pub fn[T, S] Parser::sep_end_by1(Self[T], Self[S]) -> Self[Array[T]]
 pub fn[T, U] Parser::skip(Self[T], Self[U]) -> Self[T]
 pub fn[T] Parser::skip_many(Self[T]) -> Self[Unit]
 pub fn[T] Parser::skip_many1(Self[T]) -> Self[Unit]
+pub fn[T, S] Parser::skip_then_retry_until(Self[T], Self[S], T) -> Self[Repair[T]]
 pub fn[T, U] Parser::then(Self[T], Self[U]) -> Self[U]
 
 #derive(Eq, @debug.Debug)
@@ -293,6 +364,7 @@ pub(all) struct Refused {
   want : Array[Item]
   notes : Array[String]
 }
+pub fn Refused::error_class(Self) -> ErrorClass
 pub fn Refused::merge(Self, Self) -> Self
 pub fn Refused::message(Self) -> String
 pub fn Refused::pretty(Self, StringView, tab? : Int32) -> String
@@ -319,6 +391,9 @@ pub enum Reply[T] {
   Problem(Refused, Bool)
   Starved(Int32)
 }
+pub fn[T] Reply::err(Refused, consumed? : Bool) -> Self[T]
+pub fn[T] Reply::ok(T, State) -> Self[T]
+pub fn[T] Reply::starved(Int32) -> Self[T]
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Severity {
@@ -372,7 +447,12 @@ pub struct State {
   column : Int32
   complete : Bool
   tab : Int32
+  // private fields
 }
+pub fn State::peek(Self) -> Char?
+pub fn State::position(Self) -> Position
+pub fn State::remaining(Self) -> StringView
+pub fn State::step(Self) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Suggestion {
@@ -387,6 +467,13 @@ pub fn Suggestion::to_repr(Self) -> @debug.Repr
 type TokenInput[Tok]
 pub fn[Tok] TokenInput::as_input(Self[Tok]) -> Input[Tok]
 pub fn[Tok] TokenInput::new(ArrayView[Tok]) -> Self[Tok]
+
+type TokenMask
+pub fn TokenMask::allowed_for(Self, ExpectedSet) -> Array[Bool]
+pub fn[T] TokenMask::allowed_for_parser(Self, Parser[T], StringView, tab? : Int32) -> Array[Bool]
+pub fn TokenMask::allowed_ids(Self, ExpectedSet) -> Array[Int32]
+pub fn TokenMask::from_vocab(ArrayView[String]) -> Self
+pub fn TokenMask::vocab_size(Self) -> Int32
 
 type TreeSink[K]
 pub fn[K] TreeSink::error(Self[K], String, Int32, Int32) -> Unit
@@ -436,6 +523,21 @@ pub(open) trait CharInput {
   fn is_eof(Self) -> Bool
 }
 
+pub(open) trait CustomParser {
+  fn parse_custom(Self, State) -> Reply[String]
+}
+
 pub(open) trait DiagSink {
   fn emit(Self, Diagnostic) -> Unit
+}
+
+pub(open) trait InputStream {
+  fn peek(Self) -> Byte?
+  fn peek_at(Self, Int32) -> Byte?
+  fn advance(Self) -> Byte?
+  fn pos(Self) -> Int32
+  fn checkpoint(Self) -> Int32
+  fn restore(Self, Int32) -> Unit
+  fn commit(Self) -> Unit
+  fn is_eof(Self) -> Bool
 }

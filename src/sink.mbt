@@ -13,6 +13,7 @@ struct TreeSink[K] {
 }
 
 ///|
+/// Constructs a `TreeSink[K]` from explicit event-handler callbacks.
 pub fn[K] TreeSink::new(
   start_node~ : (K) -> Unit,
   token~ : (K, String) -> Unit,
@@ -28,21 +29,25 @@ pub fn[K] TreeSink::new(
 }
 
 ///|
+/// Opens an interior syntax node of `kind`.
 pub fn[K] TreeSink::start_node(self : TreeSink[K], kind : K) -> Unit {
   (self.start_node_fn)(kind)
 }
 
 ///|
+/// Emits a leaf token of `kind` carrying exact source `text`.
 pub fn[K] TreeSink::token(self : TreeSink[K], kind : K, text : String) -> Unit {
   (self.token_fn)(kind, text)
 }
 
 ///|
+/// Closes the innermost open interior syntax node.
 pub fn[K] TreeSink::finish_node(self : TreeSink[K]) -> Unit {
   (self.finish_node_fn)()
 }
 
 ///|
+/// Records a syntax error `message` covering `[start, end)`.
 pub fn[K] TreeSink::error(
   self : TreeSink[K],
   message : String,
@@ -62,16 +67,19 @@ pub struct ValidateSink[K] {
 }
 
 ///|
+/// Creates an empty `ValidateSink[K]`.
 pub fn[K] ValidateSink::new() -> ValidateSink[K] {
   { node_count: 0, token_count: 0, errors: [], _phantom: None, }
 }
 
 ///|
+/// Returns `true` when zero syntax errors were reported to `self`.
 pub fn[K] ValidateSink::is_valid(self : ValidateSink[K]) -> Bool {
   self.errors.is_empty()
 }
 
 ///|
+/// Adapts `self` into a horizontal `TreeSink[K]`.
 pub fn[K] ValidateSink::as_sink(self : ValidateSink[K]) -> TreeSink[K] {
   TreeSink::new(
     start_node=fn(_) { self.node_count = self.node_count + 1 },
@@ -93,6 +101,7 @@ pub struct AstSink[K, Out] {
 }
 
 ///|
+/// Creates an `AstSink[K, Out]` using `on_token` and `on_node` fold callbacks.
 pub fn[K, Out] AstSink::new(
   on_token~ : (K, String) -> Out,
   on_node~ : (K, Array[Out]) -> Out,
@@ -101,6 +110,7 @@ pub fn[K, Out] AstSink::new(
 }
 
 ///|
+/// Adapts `self` into a horizontal `TreeSink[K]`.
 pub fn[K, Out] AstSink::as_sink(self : AstSink[K, Out]) -> TreeSink[K] {
   TreeSink::new(
     start_node=fn(kind) { self.frames.push((kind, [])) },
@@ -128,6 +138,7 @@ pub fn[K, Out] AstSink::as_sink(self : AstSink[K, Out]) -> TreeSink[K] {
 }
 
 ///|
+/// Returns the folded root AST value produced by `self`, if any.
 pub fn[K, Out] AstSink::finish(self : AstSink[K, Out]) -> Out? {
   self.root
 }

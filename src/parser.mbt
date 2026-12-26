@@ -19,6 +19,24 @@ pub enum Reply[T] {
 }
 
 ///|
+/// Constructs a successful `Reply::Value(value, after)` for custom parsers.
+pub fn[T] Reply::ok(value : T, after : State) -> Reply[T] {
+  Value(value, after)
+}
+
+///|
+/// Constructs a refused `Reply::Problem(error, consumed)` for custom parsers.
+pub fn[T] Reply::err(error : Refused, consumed~ : Bool = false) -> Reply[T] {
+  Problem(error, consumed)
+}
+
+///|
+/// Constructs an incomplete `Reply::Starved(need)` for streaming custom parsers.
+pub fn[T] Reply::starved(need : Int32) -> Reply[T] {
+  Starved(need)
+}
+
+///|
 /// A parser for values of type `T`.
 ///
 /// A `Parser` is a description, not a run: it can be run any number of times,
@@ -29,13 +47,92 @@ pub struct Parser[T] {
 }
 
 ///|
+/// Open escape-hatch trait allowing custom stateful or hand-written parsing
+/// logic to be embedded directly inside any combinator pipeline.
+pub(open) trait CustomParser {
+  fn parse_custom(Self, State) -> Reply[String]
+}
+
+///|
 fn[T] Parser::new(rule : (State) -> Reply[T]) -> Parser[T] {
   { rule, }
 }
 
 ///|
 fn[T] Parser::apply(self : Parser[T], st : State) -> Reply[T] {
+  if st.limit_hit.val is Some(hit) {
+    return Problem(limit_refusal(hit), true)
+  }
+  if st.fuel.val <= 0 {
+    return Problem(st.record_limit("fuel exhausted", st.fuel_limit), true)
+  }
+  st.fuel.val = st.fuel.val - 1
   (self.rule)(st)
+}
+
+///|
+/// Wraps a `CustomParser` escape hatch as a first-class `Parser[String]`,
+/// enforcing the active `max_depth` and `fuel` limits.
+pub fn Parser::custom(custom : &CustomParser) -> Parser[String] {
+  Parser::new(fn(st) {
+    match st.enter_depth() {
+      Err(err) => Problem(err, true)
+      Ok(deeper) =>
+        match custom.parse_custom(deeper) {
+          Value(v, after) => Value(v, { ..after, depth: st.depth, })
+          other => other
+        }
+    }
+  })
+}
+
+///|
+/// Wraps a custom state-transition function as a depth-guarded `Parser[T]`.
+pub fn[T] Parser::custom_fn(rule : (State) -> Reply[T]) -> Parser[T] {
+  Parser::new(fn(st) {
+    match st.enter_depth() {
+      Err(err) => Problem(err, true)
+      Ok(deeper) =>
+        match rule(deeper) {
+          Value(v, after) => Value(v, { ..after, depth: st.depth, })
+          other => other
+        }
+    }
+  })
+}
+
+///|
+/// Builds a depth-guarded recursive `Parser[T]` without manual `Ref` plumbing.
+/// Every recursive entry increments the active depth counter and stops cleanly
+/// with `Exceeded` once `ParseConfig.max_depth` is reached.
+pub fn[T] recursive(build : (Parser[T]) -> Parser[T]) -> Parser[T] {
+  let slot : Ref[Parser[T]?] = Ref(None)
+  let deferred : Parser[T] = Parser::new(fn(st) {
+    match st.enter_depth() {
+      Err(err) => Problem(err, true)
+      Ok(deeper) =>
+        match slot.val {
+          Some(p) =>
+            match p.apply(deeper) {
+              Value(v, after) => Value(v, { ..after, depth: st.depth, })
+              other => other
+            }
+          None =>
+            Problem(
+              {
+                position: st.position(),
+                got: None,
+                want: [],
+                notes: ["recursive parser invoked before initialization"],
+              },
+              true,
+            )
+        }
+    }
+  })
+  let built = build(deferred)
+  slot.val = Some(built)
+  built
 }
 
 ///|
@@ -91,13 +188,15 @@ pub fn[T, U] Parser::and_then(
   Parser::new(fn(st) {
     match self.apply(st) {
       Value(value, after) =>
-        match next(value).apply(after) {
-          Value(result, end) => Value(result, end)
-          // The first parser has already read something, so a refusal from the
-          // second one is not something a choice may undo.
-          Problem(error, consumed) =>
-            Problem(error, consumed || after.at > st.at)
-          Starved(need) => Starved(need)
+        match after.enter_depth() {
+          Err(err) => Problem(err, true)
+          Ok(deeper) =>
+            match next(value).apply(deeper) {
+              Value(result, end) => Value(result, { ..end, depth: st.depth, })
+              Problem(error, consumed) =>
+                Problem(error, consumed || after.at > st.at)
+              Starved(need) => Starved(need)
+            }
         }
       Problem(error, consumed) => Problem(error, consumed)
       Starved(need) => Starved(need)
@@ -109,13 +208,37 @@ pub fn[T, U] Parser::and_then(
 /// Runs both parsers in order and keeps the second value, for the punctuation
 /// and keywords a grammar has to read but does not want in its result.
 pub fn[T, U] Parser::then(self : Parser[T], next : Parser[U]) -> Parser[U] {
-  self.and_then(_ => next)
+  Parser::new(fn(st) {
+    match self.apply(st) {
+      Value(_, after) =>
+        match next.apply(after) {
+          Value(result, end) => Value(result, end)
+          Problem(error, consumed) =>
+            Problem(error, consumed || after.at > st.at)
+          Starved(need) => Starved(need)
+        }
+      Problem(error, consumed) => Problem(error, consumed)
+      Starved(need) => Starved(need)
+    }
+  })
 }
 
 ///|
 /// Runs both parsers in order and keeps the first value.
 pub fn[T, U] Parser::skip(self : Parser[T], next : Parser[U]) -> Parser[T] {
-  self.and_then(keep => next.map(_ => keep))
+  Parser::new(fn(st) {
+    match self.apply(st) {
+      Value(keep, after) =>
+        match next.apply(after) {
+          Value(_, end) => Value(keep, end)
+          Problem(error, consumed) =>
+            Problem(error, consumed || after.at > st.at)
+          Starved(need) => Starved(need)
+        }
+      Problem(error, consumed) => Problem(error, consumed)
+      Starved(need) => Starved(need)
+    }
+  })
 }
 
 ///|
@@ -129,7 +252,11 @@ pub fn[T] Parser::label(self : Parser[T], name : String) -> Parser[T] {
     match self.apply(st) {
       Value(value, after) => Value(value, after)
       Problem(error, consumed) =>
-        Problem({ ..error, want: [Item::Label(name)], }, consumed)
+        if st.limit_hit.val is Some(_) {
+          Problem(error, true)
+        } else {
+          Problem({ ..error, want: [Item::Label(name)], }, consumed)
+        }
       Starved(need) => Starved(need)
     }
   })
@@ -142,22 +269,15 @@ pub fn[T] Parser::hidden(self : Parser[T]) -> Parser[T] {
   Parser::new(st => {
     match self.apply(st) {
       Value(value, after) => Value(value, after)
-      Problem(error, consumed) => Problem({ ..error, want: [], }, consumed)
+      Problem(error, consumed) =>
+        if st.limit_hit.val is Some(_) {
+          Problem(error, true)
+        } else {
+          Problem({ ..error, want: [], }, consumed)
+        }
       Starved(need) => Starved(need)
     }
   })
-}
-
-///|
-/// Runs the parser and then requires the text to end.
-///
-/// ```mbt check
-/// test {
-///   assert_eq(@moonpsec.run(@moonpsec.any_char, "a"), Ok('a'))
-/// }
-/// ```
-pub fn[T] Parser::eof(self : Parser[T]) -> Parser[T] {
-  self.skip(eof)
 }
 
 ///|
@@ -169,346 +289,9 @@ pub fn[T] Parser::attempt(self : Parser[T]) -> Parser[T] {
   Parser::new(st => {
     match self.apply(st) {
       Value(value, after) => Value(value, after)
-      Problem(error, _) => Problem(error, false)
+      Problem(error, _) => Problem(error, st.limit_hit.val is Some(_))
       Starved(need) => Starved(need)
     }
-  })
-}
-
-///|
-/// Runs a parser and then puts the position back, keeping its value.
-///
-/// A `look_ahead` never reads: whatever it matched is still there for the
-/// parser that follows, which is how one parser checks what comes next
-/// without taking it.
-pub fn[T] Parser::look_ahead(self : Parser[T]) -> Parser[T] {
-  Parser::new(st => {
-    match self.apply(st) {
-      Value(value, _) => Value(value, st)
-      Problem(error, consumed) => Problem(error, consumed)
-      Starved(need) => Starved(need)
-    }
-  })
-}
-
-///|
-/// Succeeds, reading nothing, exactly when the parser fails.
-///
-/// The refusal of the inner parser becomes an expectation of nothing at all;
-/// what it matched becomes the surprising thing. `not_followed_by(keyword)`
-/// is how a grammar says "an identifier, but not a reserved word".
-pub fn[T] Parser::not_followed_by(self : Parser[T]) -> Parser[Unit] {
-  Parser::new(fn(st) {
-    match self.apply(st) {
-      Value(_, _) =>
-        Problem(
-          {
-            position: st.position(),
-            got: Some(found(st)),
-            want: [],
-            notes: [],
-          },
-          false,
-        )
-      Problem(_, _) => Value((), st)
-      Starved(need) => Starved(need)
-    }
-  })
-}
-
-///|
-/// What a reader would call the thing at the current position: the character,
-/// or the end of the text.
-fn found(st : State) -> Item {
-  match st.peek() {
-    Some(ch) => Item::Token(ch)
-    None => Item::End
-  }
-}
-
-///|
-/// Repeats a parser until it fails, collecting the values.
-///
-/// Stops as soon as a round reads nothing, so a parser that can succeed on
-/// empty text ends the repetition instead of running forever.
-pub fn[T] Parser::many(self : Parser[T]) -> Parser[Array[T]] {
-  Parser::new(fn(st) {
-    let values = []
-    let mut at = st
-    while true {
-      match self.apply(at) {
-        Value(value, after) =>
-          if after.at == at.at {
-            break
-          } else {
-            values.push(value)
-            at = after
-          }
-        Problem(error, consumed) =>
-          if consumed {
-            return Problem(error, true)
-          } else {
-            break
-          }
-        Starved(need) => return Starved(need)
-      }
-    }
-    Value(values, at)
-  })
-}
-
-///|
-/// Repeats a parser until it fails, and requires at least one round.
-pub fn[T] Parser::many1(self : Parser[T]) -> Parser[Array[T]] {
-  self.and_then(first => {
-    self
-    .many()
-    .map(rest => {
-      let values = Array(capacity=rest.length() + 1)
-      values.push(first)
-      values.append(rest[:])
-      values
-    })
-  })
-}
-
-///|
-/// Runs a parser without keeping its values, as often as it matches.
-pub fn[T] Parser::skip_many(self : Parser[T]) -> Parser[Unit] {
-  self.many().map(_ => ())
-}
-
-///|
-/// Runs a parser without keeping its values, at least once.
-pub fn[T] Parser::skip_many1(self : Parser[T]) -> Parser[Unit] {
-  self.many1().map(_ => ())
-}
-
-///|
-/// Runs a parser a fixed number of times.
-pub fn[T] Parser::count(self : Parser[T], times : Int32) -> Parser[Array[T]] {
-  Parser::new(fn(st) {
-    let values = Array(capacity=times)
-    let mut at = st
-    for _ in 0..<times {
-      match self.apply(at) {
-        Value(value, after) => {
-          values.push(value)
-          at = after
-        }
-        Problem(error, consumed) => return Problem(error, consumed)
-        Starved(need) => return Starved(need)
-      }
-    }
-    Value(values, at)
-  })
-}
-
-///|
-/// Runs a parser as often as it matches, with `separator` between the values,
-/// and keeps the values. Zero matches are allowed.
-pub fn[T, S] Parser::sep_by(
-  self : Parser[T],
-  separator : Parser[S],
-) -> Parser[Array[T]] {
-  self.sep_by1(separator).or(pure([]))
-}
-
-///|
-/// Like [`Parser::sep_by`], but requires at least one value.
-pub fn[T, S] Parser::sep_by1(
-  self : Parser[T],
-  separator : Parser[S],
-) -> Parser[Array[T]] {
-  self.and_then(first => {
-    separator
-    .then(self)
-    .many()
-    .map(rest => {
-      let values = Array(capacity=rest.length() + 1)
-      values.push(first)
-      values.append(rest[:])
-      values
-    })
-  })
-}
-
-///|
-/// Runs a parser as often as it matches, with `separator` after each value,
-/// and keeps the values. Zero matches are allowed.
-pub fn[T, S] Parser::sep_end_by(
-  self : Parser[T],
-  separator : Parser[S],
-) -> Parser[Array[T]] {
-  self.sep_end_by1(separator).or(pure([]))
-}
-
-///|
-/// Like [`Parser::sep_end_by`], but requires at least one value.
-pub fn[T, S] Parser::sep_end_by1(
-  self : Parser[T],
-  separator : Parser[S],
-) -> Parser[Array[T]] {
-  self.skip(separator).many1()
-}
-
-///|
-/// Runs a parser between an opening and a closing parser, keeping its value.
-pub fn[T, O, C] between(
-  open : Parser[O],
-  close : Parser[C],
-  inner : Parser[T],
-) -> Parser[T] {
-  open.then(inner).skip(close)
-}
-
-///|
-/// Runs a parser if it matches and produces nothing otherwise.
-///
-/// The difference from [`Parser::or`] with `pure(None)` is that a parser that
-/// has already read something cannot be skipped: the failure still stands.
-pub fn[T] Parser::optional(self : Parser[T]) -> Parser[T?] {
-  Parser::new(st => {
-    match self.apply(st) {
-      Value(value, after) => Value(Some(value), after)
-      Problem(error, consumed) =>
-        if consumed {
-          Problem(error, true)
-        } else {
-          Value(None, st)
-        }
-      Starved(need) => Starved(need)
-    }
-  })
-}
-
-///|
-/// Runs a parser if it matches and produces `fallback` otherwise.
-pub fn[T] Parser::or_else(self : Parser[T], fallback : T) -> Parser[T] {
-  self
-  .optional()
-  .map(found => {
-    match found {
-      Some(value) => value
-      None => fallback
-    }
-  })
-}
-
-///|
-/// Folds a run of values separated by a left-associative operator.
-///
-/// `chain_left(number, plus)` reads `1+2+3` as `(1+2)+3`, which is what the
-/// operator table ends up using for every left-associative operator.
-pub fn[T] Parser::chain_left(
-  self : Parser[T],
-  operator : Parser[(T, T) -> T],
-) -> Parser[T] {
-  Parser::new(fn(st) {
-    match self.apply(st) {
-      Value(first, after) => {
-        let mut value = first
-        let mut at = after
-        while true {
-          match operator.apply(at) {
-            Value(combine, after_op) =>
-              match self.apply(after_op) {
-                Value(right, after_right) => {
-                  value = combine(value, right)
-                  at = after_right
-                }
-                Problem(error, consumed) =>
-                  return Problem(error, consumed || after_op.at > st.at)
-                Starved(need) => return Starved(need)
-              }
-            Problem(error, consumed) =>
-              if consumed {
-                return Problem(error, true)
-              } else {
-                break
-              }
-            Starved(need) => return Starved(need)
-          }
-        }
-        Value(value, at)
-      }
-      Problem(error, consumed) => Problem(error, consumed)
-      Starved(need) => Starved(need)
-    }
-  })
-}
-
-///|
-/// Folds a run of values separated by a right-associative operator, reading
-/// `2^3^2` as `2^(3^2)`.
-pub fn[T] Parser::chain_right(
-  self : Parser[T],
-  operator : Parser[(T, T) -> T],
-) -> Parser[T] {
-  self.and_then(left => {
-    let rest = operator.and_then(combine => {
-      self.chain_right(operator).map(right => (combine, right))
-    })
-    rest
-    .optional()
-    .map(tail => {
-      match tail {
-        Some((combine, right)) => combine(left, right)
-        None => left
-      }
-    })
-  })
-}
-
-///|
-/// Repeats a parser until `stop` matches, keeping what the parser produced and
-/// discarding the stop.
-pub fn[T, S] Parser::many_till(
-  self : Parser[T],
-  stop : Parser[S],
-) -> Parser[Array[T]] {
-  Parser::new(fn(st) {
-    let values = []
-    let mut at = st
-    while true {
-      match stop.apply(at) {
-        Value(_, after) => return Value(values, after)
-        Problem(_, consumed) =>
-          if consumed {
-            return Problem(
-              {
-                position: at.position(),
-                got: Some(found(at)),
-                want: [],
-                notes: [],
-              },
-              true,
-            )
-          }
-        Starved(need) => return Starved(need)
-      }
-      match self.apply(at) {
-        Value(value, after) =>
-          if after.at == at.at {
-            return Problem(
-              {
-                position: at.position(),
-                got: Some(found(at)),
-                want: [],
-                notes: [],
-              },
-              true,
-            )
-          } else {
-            values.push(value)
-            at = after
-          }
-        Problem(error, consumed) =>
-          return Problem(error, consumed || error.position.at > st.at)
-        Starved(need) => return Starved(need)
-      }
-    }
-    Value(values, at)
   })
 }
 
@@ -523,7 +306,7 @@ pub fn[T] choice(parsers : Array[Parser[T]]) -> Parser[T] {
         Value(value, after) => return Value(value, after)
         Starved(need) => return Starved(need)
         Problem(error, consumed) => {
-          if consumed {
+          if consumed || st.limit_hit.val is Some(_) {
             return Problem(error, true)
           }
           best = match best {
@@ -557,222 +340,20 @@ pub fn[T] Parser::or(self : Parser[T], other : Parser[T]) -> Parser[T] {
       Value(value, after) => Value(value, after)
       Starved(need) => Starved(need)
       Problem(error, consumed) =>
-        if consumed {
+        if consumed || st.limit_hit.val is Some(_) {
           Problem(error, true)
         } else {
           match other.apply(st) {
             Value(value, after) => Value(value, after)
             Starved(need) => Starved(need)
             Problem(other_error, other_consumed) =>
-              Problem(error.merge(other_error), other_consumed)
+              if st.limit_hit.val is Some(_) {
+                Problem(other_error, true)
+              } else {
+                Problem(error.merge(other_error), other_consumed)
+              }
           }
         }
     }
   })
-}
-
-///|
-/// Reads the next character without any expectation attached, so that a
-/// failure of it says only what was found.
-pub let any_char : Parser[Char] = Parser::new(fn(st) {
-  match st.peek() {
-    Some(ch) => Value(ch, st.step())
-    None =>
-      match st.ending([]) {
-        Ended(error) => Problem(error, false)
-        Waiting(need) => Starved(need)
-      }
-  }
-})
-
-///|
-/// Reads the next character if it passes `check`.
-///
-/// `want` names what the caller was looking for; without it a refusal says
-/// only what it found, which is the right thing for a predicate the reader
-/// could not have guessed.
-pub fn satisfy(check : (Char) -> Bool, want? : Item) -> Parser[Char] {
-  let wanted = match want {
-    Some(item) => [item]
-    None => []
-  }
-  Parser::new(fn(st) {
-    match st.peek() {
-      Some(ch) =>
-        if check(ch) {
-          Value(ch, st.step())
-        } else {
-          Problem(
-            {
-              position: st.position(),
-              got: Some(Item::Token(ch)),
-              want: wanted,
-              notes: [],
-            },
-            false,
-          )
-        }
-      None =>
-        match st.ending(wanted) {
-          Ended(error) => Problem(error, false)
-          Waiting(need) => Starved(need)
-        }
-    }
-  })
-}
-
-///|
-/// Runs a parser, and when it refuses, runs `recover` at the place the refusal
-/// points at, keeping whatever it produces.
-///
-/// The refusal is kept with the value, so a caller that wants to report
-/// several problems can collect them and still walk the rest of the document:
-/// ```mbt check
-/// test {
-///   let item = @moonpsec.satisfy(ch => ch == '1').label("a digit")
-///   let forgiving = item.recover_with(_ => @moonpsec.pure('0'))
-///   let repaired = @moonpsec.run(forgiving, "")
-///   assert_eq(repaired.unwrap().value, '0')
-/// }
-/// ```
-pub fn[T] Parser::recover_with(
-  self : Parser[T],
-  recover : (Refused) -> Parser[T],
-) -> Parser[Repair[T]] {
-  Parser::new(fn(st) {
-    match self.apply(st) {
-      Value(value, after) => Value({ value, refusal: None, }, after)
-      Starved(need) => Starved(need)
-      Problem(error, consumed) => {
-        let at = st.from_position(error.position)
-        match recover(error).apply(at) {
-          Value(value, after) => Value({ value, refusal: Some(error), }, after)
-          Starved(need) => Starved(need)
-          Problem(_, _) => Problem(error, consumed)
-        }
-      }
-    }
-  })
-}
-
-///|
-/// A value a recovered parser produced, together with the refusal it got past.
-///
-/// `refusal` is nothing when the parser matched as written. Keeping it next to
-/// the value is what lets a caller report every problem of a document instead
-/// of stopping at the first one.
-#derive(Debug)
-pub(all) struct Repair[T] {
-  ///
-  value : T
-  ///
-  refusal : Refused?
-}
-
-///|
-/// Runs a parser over the whole of `text` and returns its value.
-///
-/// Text left over is a refusal, the same as any other: a grammar that
-/// describes one value describes the whole of a document, so `run` adds the
-/// end of the text to it.
-///
-/// ```mbt check
-/// test {
-///   let digits = @moonpsec.satisfy(ch => ch >= '0' && ch <= '9').many()
-///   assert_eq(@moonpsec.run(digits, "123").unwrap().length(), 3)
-/// }
-/// ```
-pub fn[T] run(
-  parser : Parser[T],
-  text : StringView,
-  tab~ : Int32 = 8,
-) -> Result[T, Refused] {
-  match parse(parser, text, tab~) {
-    Ok((value, _)) => Ok(value)
-    Err(error) => Err(error)
-  }
-}
-
-///|
-/// Runs a parser over the whole of `text` and returns its value with the
-/// position it ended at, which is what a test of a line or a column wants.
-///
-/// ```mbt check
-/// test {
-///   let word = @moonpsec.satisfy(ch => ch != ' ').many()
-///   let (value, end) = @moonpsec.parse(word, "hi").unwrap()
-///   assert_eq(value.length(), 2)
-///   assert_eq(end.line, 1)
-///   assert_eq(end.column, 3)
-/// }
-/// ```
-pub fn[T] parse(
-  parser : Parser[T],
-  text : StringView,
-  tab~ : Int32 = 8,
-) -> Result[(T, Position), Refused] {
-  match run_at(parser, State::start(text, complete=true, tab~)) {
-    Err(error) => Err(error)
-    Ok((value, after)) =>
-      match after.peek() {
-        None => Ok((value, after.position()))
-        Some(ch) =>
-          Err({
-            position: after.position(),
-            got: Some(Item::Token(ch)),
-            want: [Item::End],
-            notes: [],
-          })
-      }
-  }
-}
-
-///|
-/// Runs a parser over `text` and returns its value with the text it did not
-/// read.
-pub fn[T] run_partial(
-  parser : Parser[T],
-  text : StringView,
-  tab~ : Int32 = 8,
-) -> Result[(T, StringView), Refused] {
-  match run_at(parser, State::start(text, complete=true, tab~)) {
-    Err(error) => Err(error)
-    Ok((value, after)) => Ok((value, after.remaining()))
-  }
-}
-
-///|
-/// Runs a parser over `text` and returns its value with the position it
-/// stopped at, whether or not it read everything.
-///
-/// ```mbt check
-/// test {
-///   let (_, place) = @moonpsec.run_position(@moonpsec.take(1), "\ta").unwrap()
-///   assert_eq(place.column, 9)
-/// }
-/// ```
-pub fn[T] run_position(
-  parser : Parser[T],
-  text : StringView,
-  tab~ : Int32 = 8,
-) -> Result[(T, Position), Refused] {
-  match run_at(parser, State::start(text, complete=true, tab~)) {
-    Err(error) => Err(error)
-    Ok((value, after)) => Ok((value, after.position()))
-  }
-}
-
-///|
-fn[T] run_at(parser : Parser[T], start : State) -> Result[(T, State), Refused] {
-  match parser.apply(start) {
-    Value(value, after) => Ok((value, after))
-    Problem(error, _) => Err(error)
-    Starved(_) =>
-      Err({
-        position: start.position(),
-        got: None,
-        want: [],
-        notes: ["the parser wanted more text than was given"],
-      })
-  }
 }

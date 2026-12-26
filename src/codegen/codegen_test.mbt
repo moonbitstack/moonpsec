@@ -89,3 +89,46 @@ test "compile-time #psec.lr generates Pager LR(1) table and refuses conflicts" {
   }
   assert_true(res is Err(_))
 }
+
+///|
+test "PS18: generated #psec.{lex,peg,lr} state machines parse cleanly as valid MoonBit" {
+  let lex_src =
+    #|#psec.lex
+    #|#psec.tok(kind="KW", pattern="let", priority="10")
+    #|#psec.tok(kind="ID", pattern="[a-zA-Z_][a-zA-Z0-9_]*", priority="1")
+    #|#psec.tok(kind="NUM", pattern="[0-9]+")
+    #|pub struct FastLex {}
+  let lex_code = @gen.render(@codegen.LexGenerator::new(), [
+    ("fast_lex.mbt", lex_src),
+  ])
+  assert_true(lex_code.contains("pub fn FastLex::match_next("))
+  @gen.verify_generated_source(lex_code, file="fast_lex.g.mbt")
+
+  let peg_src =
+    #|#psec.peg(start="expr", left_rec="true")
+    #|#psec.rule(name="num", expr="'0'..'9'+")
+    #|#psec.rule(name="expr", expr="expr ~ \"+\" ~ num | num")
+    #|pub struct FastPeg {}
+  let peg_code = @gen.render(@codegen.PegGenerator::new(), [
+    ("fast_peg.mbt", peg_src),
+  ])
+  assert_true(peg_code.contains("pub fn FastPeg::match_peg("))
+  @gen.verify_generated_source(peg_code, file="fast_peg.g.mbt")
+
+  let lr_src =
+    #|#psec.lr(start="E")
+    #|#psec.prec(term="+", level="1", assoc="left")
+    #|#psec.prec(term="*", level="2", assoc="left")
+    #|#psec.prod(lhs="E", rhs="E '+' E")
+    #|#psec.prod(lhs="E", rhs="E '*' E")
+    #|#psec.prod(lhs="E", rhs="'n'")
+    #|pub struct FastLr {}
+  let lr_code = @gen.render(@codegen.LrGenerator::new(), [
+    ("fast_lr.mbt", lr_src),
+  ])
+  assert_true(
+    lr_code.contains("pub fn FastLr::compressed_table() -> @lr.CompressedTable"),
+  )
+  assert_true(lr_code.contains("pub fn FastLr::parse_lr("))
+  @gen.verify_generated_source(lr_code, file="fast_lr.g.mbt")
+}

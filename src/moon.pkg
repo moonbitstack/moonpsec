@@ -13,5 +13,9 @@
 // wants one.
 
 import {
+  "moonbitstack/moonknob",
+}
+
+import {
   "moonbitlang/core/bench",
 } for "test"

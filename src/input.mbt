@@ -2,6 +2,20 @@
 // SPDX-License-Identifier: Apache-2.0
 
 ///|
+/// Open horizontal byte-stream trait supporting lookahead, checkpoint/restore,
+/// and prefix-releasing `commit()`.
+pub(open) trait InputStream {
+  fn peek(Self) -> Byte?
+  fn peek_at(Self, Int32) -> Byte?
+  fn advance(Self) -> Byte?
+  fn pos(Self) -> Int32
+  fn checkpoint(Self) -> Int32
+  fn restore(Self, Int32) -> Unit
+  fn commit(Self) -> Unit
+  fn is_eof(Self) -> Bool
+}
+
+///|
 /// Concrete character-stream trait for UTF-8, UTF-16, or buffered streams.
 pub(open) trait CharInput {
   fn peek(Self) -> Char?
@@ -53,41 +67,79 @@ pub fn[Sym] Input::new(
 }
 
 ///|
+/// Adapts any `InputStream` byte stream into an erased `Input[Byte]`.
+pub fn Input::from_stream(stream : &InputStream) -> Input[Byte] {
+  Input::new(
+    peek=fn() { stream.peek() },
+    peek_at=fn(n) { stream.peek_at(n) },
+    advance=fn() { stream.advance() },
+    pos=fn() { stream.pos() },
+    checkpoint=fn() { stream.checkpoint() },
+    restore=fn(m) { stream.restore(m) },
+    commit=fn() { stream.commit() },
+    is_eof=fn() { stream.is_eof() },
+  )
+}
+
+///|
+/// Adapts any `CharInput` character stream into an erased `Input[Char]`.
+pub fn Input::from_chars(stream : &CharInput) -> Input[Char] {
+  Input::new(
+    peek=fn() { stream.peek() },
+    peek_at=fn(n) { stream.peek_at(n) },
+    advance=fn() { stream.advance() },
+    pos=fn() { stream.pos() },
+    checkpoint=fn() { stream.checkpoint() },
+    restore=fn(m) { stream.restore(m) },
+    commit=fn() { stream.commit() },
+    is_eof=fn() { stream.is_eof() },
+  )
+}
+
+///|
+/// Peeks the next symbol without advancing.
 pub fn[Sym] Input::peek(self : Input[Sym]) -> Sym? {
   (self.peek_fn)()
 }
 
 ///|
+/// Peeks `ahead` symbols past the cursor without advancing.
 pub fn[Sym] Input::peek_at(self : Input[Sym], ahead : Int32) -> Sym? {
   (self.peek_at_fn)(ahead)
 }
 
 ///|
+/// Consumes and returns the next symbol.
 pub fn[Sym] Input::advance(self : Input[Sym]) -> Sym? {
   (self.advance_fn)()
 }
 
 ///|
+/// Returns the current logical stream position.
 pub fn[Sym] Input::pos(self : Input[Sym]) -> Int32 {
   (self.pos_fn)()
 }
 
 ///|
+/// Captures a rollback checkpoint at the current stream position.
 pub fn[Sym] Input::checkpoint(self : Input[Sym]) -> Int32 {
   (self.checkpoint_fn)()
 }
 
 ///|
+/// Restores the stream cursor to `mark` (clamped at the last `commit`).
 pub fn[Sym] Input::restore(self : Input[Sym], mark : Int32) -> Unit {
   (self.restore_fn)(mark)
 }
 
 ///|
+/// Commits the consumed prefix, preventing rollback before the current offset.
 pub fn[Sym] Input::commit(self : Input[Sym]) -> Unit {
   (self.commit_fn)()
 }
 
 ///|
+/// Returns `true` when no further symbols remain.
 pub fn[Sym] Input::is_eof(self : Input[Sym]) -> Bool {
   (self.is_eof_fn)()
 }
@@ -101,6 +153,7 @@ struct Utf8Input {
 }
 
 ///|
+/// Creates a `Utf8Input` cursor over `bytes`.
 pub fn Utf8Input::new(bytes : BytesView) -> Utf8Input {
   { bytes, offset: 0, committed: 0, }
 }
@@ -115,22 +168,18 @@ fn utf8_decode_at(bytes : BytesView, off : Int32) -> (Char, Int32)? {
   if b0 < 0x80 {
     Some((b0.unsafe_to_char(), 1))
   } else if (b0 & 0xE0) == 0xC0 && off + 1 < len {
-    let b1 = bytes[off + 1].to_int()
-    let cp = ((b0 & 0x1F) << 6) | (b1 & 0x3F)
+    let cp = ((b0 & 0x1F) << 6) | (bytes[off + 1].to_int() & 0x3F)
     Some((cp.unsafe_to_char(), 2))
   } else if (b0 & 0xF0) == 0xE0 && off + 2 < len {
-    let b1 = bytes[off + 1].to_int()
-    let b2 = bytes[off + 2].to_int()
-    let cp = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F)
+    let cp = ((b0 & 0x0F) << 12) |
+      ((bytes[off + 1].to_int() & 0x3F) << 6) |
+      (bytes[off + 2].to_int() & 0x3F)
     Some((cp.unsafe_to_char(), 3))
   } else if (b0 & 0xF8) == 0xF0 && off + 3 < len {
-    let b1 = bytes[off + 1].to_int()
-    let b2 = bytes[off + 2].to_int()
-    let b3 = bytes[off + 3].to_int()
     let cp = ((b0 & 0x07) << 18) |
-      ((b1 & 0x3F) << 12) |
-      ((b2 & 0x3F) << 6) |
-      (b3 & 0x3F)
+      ((bytes[off + 1].to_int() & 0x3F) << 12) |
+      ((bytes[off + 2].to_int() & 0x3F) << 6) |
+      (bytes[off + 3].to_int() & 0x3F)
     Some((cp.unsafe_to_char(), 4))
   } else {
     Some(('\uFFFD', 1))
@@ -151,13 +200,11 @@ pub impl CharInput for Utf8Input with fn peek_at(self, ahead) {
     return None
   }
   let mut cur = self.offset
-  let mut rem = ahead
-  while rem > 0 {
+  for _ in 0..<ahead {
     match utf8_decode_at(self.bytes, cur) {
       Some((_, w)) => cur = cur + w
       None => return None
     }
-    rem = rem - 1
   }
   match utf8_decode_at(self.bytes, cur) {
     Some((ch, _)) => Some(ch)
@@ -204,17 +251,9 @@ pub impl CharInput for Utf8Input with fn is_eof(self) {
 }
 
 ///|
+/// Adapts `self` into an erased `Input[Char]`.
 pub fn Utf8Input::as_input(self : Utf8Input) -> Input[Char] {
-  Input::new(
-    peek=fn() { CharInput::peek(self) },
-    peek_at=fn(n) { CharInput::peek_at(self, n) },
-    advance=fn() { CharInput::advance(self) },
-    pos=fn() { CharInput::pos(self) },
-    checkpoint=fn() { CharInput::checkpoint(self) },
-    restore=fn(m) { CharInput::restore(self, m) },
-    commit=fn() { CharInput::commit(self) },
-    is_eof=fn() { CharInput::is_eof(self) },
-  )
+  Input::from_chars(self)
 }
 
 ///|
@@ -226,6 +265,7 @@ struct Utf16Input {
 }
 
 ///|
+/// Creates a `Utf16Input` cursor over `text`.
 pub fn Utf16Input::new(text : StringView) -> Utf16Input {
   { text, offset: 0, committed: 0, }
 }
@@ -241,13 +281,11 @@ pub impl CharInput for Utf16Input with fn peek_at(self, ahead) {
     return None
   }
   let mut cur = self.offset
-  let mut rem = ahead
-  while rem > 0 {
+  for _ in 0..<ahead {
     if cur >= self.text.length() {
       return None
     }
     cur = cur + char_width(self.text, cur)
-    rem = rem - 1
   }
   char_at(self.text, cur)
 }
@@ -291,17 +329,9 @@ pub impl CharInput for Utf16Input with fn is_eof(self) {
 }
 
 ///|
+/// Adapts `self` into an erased `Input[Char]`.
 pub fn Utf16Input::as_input(self : Utf16Input) -> Input[Char] {
-  Input::new(
-    peek=fn() { CharInput::peek(self) },
-    peek_at=fn(n) { CharInput::peek_at(self, n) },
-    advance=fn() { CharInput::advance(self) },
-    pos=fn() { CharInput::pos(self) },
-    checkpoint=fn() { CharInput::checkpoint(self) },
-    restore=fn(m) { CharInput::restore(self, m) },
-    commit=fn() { CharInput::commit(self) },
-    is_eof=fn() { CharInput::is_eof(self) },
-  )
+  Input::from_chars(self)
 }
 
 ///|
@@ -313,11 +343,13 @@ struct TokenInput[Tok] {
 }
 
 ///|
+/// Creates a `TokenInput[Tok]` cursor over `tokens`.
 pub fn[Tok] TokenInput::new(tokens : ArrayView[Tok]) -> TokenInput[Tok] {
   { tokens, index: 0, committed: 0, }
 }
 
 ///|
+/// Adapts `self` into an erased `Input[Tok]`.
 pub fn[Tok] TokenInput::as_input(self : TokenInput[Tok]) -> Input[Tok] {
   Input::new(
     peek=fn() {

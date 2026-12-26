@@ -181,3 +181,146 @@ pub fn[T] stream(
   }
   feeder.finish()
 }
+
+///|
+/// Bounded sliding-window byte stream backed by a chunk pull source; `commit()`
+/// drops the consumed prefix immediately so streaming scans stay O(chunk_size).
+struct PagedInput {
+  pull : () -> Bytes?
+  mut buf : Array[Byte]
+  mut base : Int32
+  mut offset : Int32
+  mut committed : Int32
+  mut eof : Bool
+  mut peak_bytes : Int32
+}
+
+///|
+/// Creates a sliding-window `PagedInput` pulling chunks from `pull`.
+pub fn PagedInput::new(pull : () -> Bytes?) -> PagedInput {
+  {
+    pull,
+    buf: [],
+    base: 0,
+    offset: 0,
+    committed: 0,
+    eof: false,
+    peak_bytes: 0,
+  }
+}
+
+///|
+fn PagedInput::ensure(self : PagedInput, need_abs : Int32) -> Unit {
+  while !self.eof && self.base + self.buf.length() <= need_abs {
+    match (self.pull)() {
+      None => self.eof = true
+      Some(chunk) =>
+        if !chunk.is_empty() {
+          for i in 0..<chunk.length() {
+            self.buf.push(chunk[i])
+          }
+          if self.buf.length() > self.peak_bytes {
+            self.peak_bytes = self.buf.length()
+          }
+        }
+    }
+  }
+}
+
+///|
+/// Number of bytes currently retained in the sliding window.
+pub fn PagedInput::buffered_len(self : PagedInput) -> Int32 {
+  self.buf.length()
+}
+
+///|
+/// Maximum sliding-window residency observed across the stream's lifetime.
+pub fn PagedInput::peak_buffered(self : PagedInput) -> Int32 {
+  self.peak_bytes
+}
+
+///|
+pub impl InputStream for PagedInput with fn peek(self) {
+  self.ensure(self.offset)
+  let rel = self.offset - self.base
+  if rel >= 0 && rel < self.buf.length() {
+    Some(self.buf[rel])
+  } else {
+    None
+  }
+}
+
+///|
+pub impl InputStream for PagedInput with fn peek_at(self, ahead) {
+  if ahead < 0 {
+    return None
+  }
+  let target = self.offset + ahead
+  self.ensure(target)
+  let rel = target - self.base
+  if rel >= 0 && rel < self.buf.length() {
+    Some(self.buf[rel])
+  } else {
+    None
+  }
+}
+
+///|
+pub impl InputStream for PagedInput with fn advance(self) {
+  match InputStream::peek(self) {
+    Some(b) => {
+      self.offset = self.offset + 1
+      Some(b)
+    }
+    None => None
+  }
+}
+
+///|
+pub impl InputStream for PagedInput with fn pos(self) {
+  self.offset
+}
+
+///|
+pub impl InputStream for PagedInput with fn checkpoint(self) {
+  self.offset
+}
+
+///|
+pub impl InputStream for PagedInput with fn restore(self, mark) {
+  if mark >= self.committed && mark <= self.base + self.buf.length() {
+    self.offset = mark
+  }
+}
+
+///|
+pub impl InputStream for PagedInput with fn commit(self) {
+  if self.offset > self.committed {
+    self.committed = self.offset
+  }
+  let drop = self.committed - self.base
+  if drop > 0 {
+    if drop >= self.buf.length() {
+      self.buf = []
+    } else {
+      let rem = self.buf.length() - drop
+      let next : Array[Byte] = Array(capacity=rem)
+      for i in drop..<self.buf.length() {
+        next.push(self.buf[i])
+      }
+      self.buf = next
+    }
+    self.base = self.committed
+  }
+}
+
+///|
+pub impl InputStream for PagedInput with fn is_eof(self) {
+  InputStream::peek(self) is None
+}
+
+///|
+/// Adapts `self` into an erased `Input[Byte]`.
+pub fn PagedInput::as_input(self : PagedInput) -> Input[Byte] {
+  Input::from_stream(self)
+}

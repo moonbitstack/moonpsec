@@ -46,3 +46,52 @@ test "ModalLexer tokenizes with mode stack, skip, and priority" {
     ("STR_CLOSE", "\""),
   ])
 }
+
+///|
+test "PS13: NotRange, Unicode category DFA, Trailing lookahead, and zero-copy TokenView" {
+  // 1. NotRange matches everything except '"'
+  let str_pat = @lex.Regex::Seq([
+    @lex.Regex::lit("\""),
+    @lex.Regex::Star(@lex.Regex::not_range('"', '"')),
+    @lex.Regex::lit("\""),
+  ])
+  let stbl = @lex.compile_dfa([(str_pat, 0)][:])
+  @test.assert_eq(stbl.match_longest(b"\"hi 123\"rest"[:], 0), Some((0, 8)))
+
+  // 2. Unicode category predicates (\p{Nd}, \p{Lu}) compiled to UTF-8 DFA
+  @test.assert_eq(@lex.is_unicode_category('A', "Lu"), true)
+  @test.assert_eq(@lex.is_unicode_category('a', "Lu"), false)
+  @test.assert_eq(@lex.is_unicode_category('٥', "Nd"), true) // Arabic-Indic digit 5
+  let nd_dfa = @lex.compile_dfa(
+    [(@lex.Regex::Plus(@lex.Regex::unicode_category("Nd")), 0)][:],
+  )
+  let arabic_bytes = b"\xd9\xa5\xd9\xa2x" // "٥٢x"
+  @test.assert_eq(nd_dfa.match_longest(arabic_bytes[:], 0), Some((0, 4)))
+
+  // 3. Flex right-context lookahead Trailing(r1, r2) & zero-copy TokenView
+  let lexer : @lex.ModalLexer[String] = @lex.ModalLexer::new()
+  lexer.add_mode("default", [
+    @lex.LexRule::new("WS", @lex.Regex::whitespace(), skip=true),
+    @lex.LexRule::new(
+      "CALL_FN",
+      @lex.Regex::trailing(@lex.Regex::lit("fn"), @lex.Regex::lit("(")),
+      priority=10,
+    ),
+    @lex.LexRule::new("ID", @lex.Regex::ident(), priority=1),
+    @lex.LexRule::new("LPAREN", @lex.Regex::lit("(")),
+    @lex.LexRule::new("RPAREN", @lex.Regex::lit(")")),
+  ])
+  let views_out = lexer.tokenize_views("fn(x) fn y")
+  @test.assert_eq(views_out.is_ok(), true)
+  let pairs = views_out.value
+    .unwrap()
+    .map(fn(t) { (t.kind, t.text.to_owned()) })
+  @test.assert_eq(pairs, [
+    ("CALL_FN", "fn"),
+    ("LPAREN", "("),
+    ("ID", "x"),
+    ("RPAREN", ")"),
+    ("ID", "fn"),
+    ("ID", "y"),
+  ])
+}

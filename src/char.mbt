@@ -2,6 +2,93 @@
 // SPDX-License-Identifier: Apache-2.0
 
 ///|
+/// The character at `offset` of `text`, or nothing at the end of it.
+///
+/// A [`StringView`] indexes UTF-16 code units, so a character above the basic
+/// plane arrives as two of them and has to be put back together; leaving it
+/// split would give a parser two half-characters where the text has one.
+fn char_at(text : StringView, offset : Int32) -> Char? {
+  let length = text.length()
+  if offset >= length || offset < 0 {
+    return None
+  }
+  let unit = text.unsafe_get(offset)
+  if unit.is_leading_surrogate() && offset + 1 < length {
+    let next = text.unsafe_get(offset + 1)
+    if next.is_trailing_surrogate() {
+      let code = 0x10000 +
+        ((unit.to_int() - 0xD800) << 10) +
+        (next.to_int() - 0xDC00)
+      return Some(code.unsafe_to_char())
+    }
+  }
+  Some(unit.unsafe_to_char())
+}
+
+///|
+/// How many code units the character at `offset` occupies.
+fn char_width(text : StringView, offset : Int32) -> Int32 {
+  guard offset >= 0 && offset < text.length() else { 0 }
+  if text.unsafe_get(offset).is_leading_surrogate() &&
+    offset + 1 < text.length() &&
+    text.unsafe_get(offset + 1).is_trailing_surrogate() {
+    2
+  } else {
+    1
+  }
+}
+
+///|
+/// Reads the next character without any expectation attached, so that a
+/// failure of it says only what was found.
+pub let any_char : Parser[Char] = Parser::new(fn(st) {
+  match st.peek() {
+    Some(ch) => Value(ch, st.step())
+    None =>
+      match st.ending([]) {
+        Ended(error) => Problem(error, false)
+        Waiting(need) => Starved(need)
+      }
+  }
+})
+
+///|
+/// Reads the next character if it passes `check`.
+///
+/// `want` names what the caller was looking for; without it a refusal says
+/// only what it found, which is the right thing for a predicate the reader
+/// could not have guessed.
+pub fn satisfy(check : (Char) -> Bool, want? : Item) -> Parser[Char] {
+  let wanted = match want {
+    Some(item) => [item]
+    None => []
+  }
+  Parser::new(fn(st) {
+    match st.peek() {
+      Some(ch) =>
+        if check(ch) {
+          Value(ch, st.step())
+        } else {
+          Problem(
+            {
+              position: st.position(),
+              got: Some(Item::Token(ch)),
+              want: wanted,
+              notes: [],
+            },
+            false,
+          )
+        }
+      None =>
+        match st.ending(wanted) {
+          Ended(error) => Problem(error, false)
+          Waiting(need) => Starved(need)
+        }
+    }
+  })
+}
+
+///|
 /// Reads exactly `ch`.
 ///
 /// ```mbt check

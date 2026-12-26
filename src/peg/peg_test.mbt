@@ -97,3 +97,36 @@ test "Cut ^ suppresses backtracking and Atomic/Silent control CST" {
   @test.assert_eq(bad.is_ok(), false)
   @test.assert_eq(bad.diagnostics.length() > 0, true)
 }
+
+///|
+test "PS14: Cut ^ prefix eviction drops memo residency >70% and ParseConfig fuel caps execution" {
+  let no_cut_dsl =
+    #|file = { stmt+ }
+    #|stmt = { key ~ "=" ~ val ~ ";" }
+    #|key  = { 'a'..'z'+ }
+    #|val  = { '0'..'9'+ }
+  let with_cut_dsl =
+    #|file = { stmt+ }
+    #|stmt = { key ~ "=" ~ ^ ~ val ~ ";" }
+    #|key  = { 'a'..'z'+ }
+    #|val  = { '0'..'9'+ }
+  let g_no = @peg.parse_grammar(no_cut_dsl).unwrap()
+  let g_cut = @peg.parse_grammar(with_cut_dsl).unwrap()
+  let src = "abc=123;".repeat(60)
+  let (out_no, st_no) = g_no.parse_with("file", src)
+  let (out_cut, st_cut) = g_cut.parse_with("file", src)
+  @test.assert_eq(out_no.is_ok(), true)
+  @test.assert_eq(out_cut.is_ok(), true)
+  @test.assert_eq(out_cut.value.unwrap().text(), src)
+  @test.assert_eq(st_cut.memo_evictions > 0, true)
+  // Residency drops well over 70% when cut evicts completed prefix buckets.
+  @test.assert_eq(st_cut.memo_entries * 10 < st_no.memo_entries * 3, true)
+
+  // Low fuel cleanly aborts with Exceeded diagnostic.
+  let (low_out, _) = g_no.parse_with("file", src, fuel=25)
+  @test.assert_eq(low_out.is_ok(), false)
+  @test.assert_eq(
+    low_out.diagnostics[0].error_class(),
+    @psec.ErrorClass::Exceeded,
+  )
+}

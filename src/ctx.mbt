@@ -8,6 +8,7 @@ struct CtxParser[Ctx, T] {
 }
 
 ///|
+/// Constructs a `CtxParser[Ctx, T]` from a state-and-context transition function.
 pub fn[Ctx, T] CtxParser::new(
   run : (State, Ctx) -> (Reply[T], Ctx),
 ) -> CtxParser[Ctx, T] {
@@ -21,21 +22,25 @@ pub fn[Ctx, T] CtxParser::lift(parser : Parser[T]) -> CtxParser[Ctx, T] {
 }
 
 ///|
+/// Reads the current user context without consuming input.
 pub fn[Ctx] CtxParser::get_ctx() -> CtxParser[Ctx, Ctx] {
   { run: fn(st, ctx) { (Value(ctx, st), ctx) }, }
 }
 
 ///|
+/// Replaces the current user context with `next`.
 pub fn[Ctx] CtxParser::put_ctx(next : Ctx) -> CtxParser[Ctx, Unit] {
   { run: fn(st, _) { (Value((), st), next) }, }
 }
 
 ///|
+/// Updates the current user context using `f`.
 pub fn[Ctx] CtxParser::modify_ctx(f : (Ctx) -> Ctx) -> CtxParser[Ctx, Unit] {
   { run: fn(st, ctx) { (Value((), st), f(ctx)) }, }
 }
 
 ///|
+/// Chains `self` with a context-aware parser produced by `f`.
 pub fn[Ctx, T, U] CtxParser::and_then(
   self : CtxParser[Ctx, T],
   f : (T) -> CtxParser[Ctx, U],
@@ -53,6 +58,7 @@ pub fn[Ctx, T, U] CtxParser::and_then(
 }
 
 ///|
+/// Maps the value produced by `self` while preserving context.
 pub fn[Ctx, T, U] CtxParser::map(
   self : CtxParser[Ctx, T],
   f : (T) -> U,
@@ -96,6 +102,7 @@ pub fn[Ctx, T] CtxParser::or(
 }
 
 ///|
+/// Rolls back both input position and context if `self` fails.
 pub fn[Ctx, T] CtxParser::attempt(
   self : CtxParser[Ctx, T],
 ) -> CtxParser[Ctx, T] {
@@ -111,6 +118,7 @@ pub fn[Ctx, T] CtxParser::attempt(
 }
 
 ///|
+/// Runs `self` on `text` starting from `init_ctx`, returning `(value, final_ctx)`.
 pub fn[Ctx, T] CtxParser::run(
   self : CtxParser[Ctx, T],
   text : StringView,
@@ -134,11 +142,13 @@ struct TypeScope {
 }
 
 ///|
+/// Creates an empty lexical `TypeScope` with one root frame.
 pub fn TypeScope::new() -> TypeScope {
   { scopes: [[]], }
 }
 
 ///|
+/// Pushes a nested lexical scope frame onto `self`.
 pub fn TypeScope::push_scope(self : TypeScope) -> TypeScope {
   let next = self.scopes.copy()
   next.push([])
@@ -146,6 +156,7 @@ pub fn TypeScope::push_scope(self : TypeScope) -> TypeScope {
 }
 
 ///|
+/// Pops the innermost lexical scope frame from `self`.
 pub fn TypeScope::pop_scope(self : TypeScope) -> TypeScope {
   if self.scopes.length() <= 1 {
     return self
@@ -156,6 +167,7 @@ pub fn TypeScope::pop_scope(self : TypeScope) -> TypeScope {
 }
 
 ///|
+/// Registers `name` as a type identifier in the innermost lexical scope.
 pub fn TypeScope::define_type(self : TypeScope, name : String) -> TypeScope {
   let next = self.scopes.copy()
   let top = next[next.length() - 1].copy()
@@ -165,6 +177,7 @@ pub fn TypeScope::define_type(self : TypeScope, name : String) -> TypeScope {
 }
 
 ///|
+/// Returns whether `name` is declared as a type in any enclosing scope.
 pub fn TypeScope::is_type(self : TypeScope, name : String) -> Bool {
   let mut i = self.scopes.length() - 1
   while i >= 0 {
@@ -183,16 +196,19 @@ struct IndentLayout {
 }
 
 ///|
+/// Creates an `IndentLayout` stack initialized at column `base`.
 pub fn IndentLayout::new(base~ : Int32 = 1) -> IndentLayout {
   { stack: [base], }
 }
 
 ///|
+/// Returns the active indentation column at the top of the stack.
 pub fn IndentLayout::current(self : IndentLayout) -> Int32 {
   self.stack[self.stack.length() - 1]
 }
 
 ///|
+/// Pushes a strictly deeper indentation column `col`, or returns `None`.
 pub fn IndentLayout::push(self : IndentLayout, col : Int32) -> IndentLayout? {
   if col <= self.current() {
     None
@@ -204,6 +220,7 @@ pub fn IndentLayout::push(self : IndentLayout, col : Int32) -> IndentLayout? {
 }
 
 ///|
+/// Dedents the stack back to exact column `col`, returning `(layout, dedents)`.
 pub fn IndentLayout::pop_to(
   self : IndentLayout,
   col : Int32,
@@ -228,11 +245,13 @@ struct DynamicOpTable[T] {
 }
 
 ///|
+/// Creates an empty runtime-extensible `DynamicOpTable[T]`.
 pub fn[T] DynamicOpTable::new() -> DynamicOpTable[T] {
   { levels: [], }
 }
 
 ///|
+/// Registers `op` at numeric precedence `prec` (higher binds tighter).
 pub fn[T] DynamicOpTable::register(
   self : DynamicOpTable[T],
   prec : Int32,
@@ -249,6 +268,7 @@ pub fn[T] DynamicOpTable::register(
 }
 
 ///|
+/// Compiles the registered precedence levels into an expression `Parser[T]`.
 pub fn[T] DynamicOpTable::build(
   self : DynamicOpTable[T],
   atom : Parser[T],
