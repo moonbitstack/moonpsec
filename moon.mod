@@ -1,6 +1,6 @@
 name = "moonbitstack/moonpsec"
 
-version = "0.4.0"
+version = "0.4.1"
 
 readme = "README.md"
 
@@ -41,6 +41,6 @@ description = "Parser combinators for MoonBit: small parsers assembled into a gr
 source = "src"
 
 import {
-  "moonbitstack/moonast@0.4.0",
+  "moonbitstack/moonast@0.5.0",
   "moonbitstack/moonucd@0.3.0",
 }
